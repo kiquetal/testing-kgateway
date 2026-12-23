@@ -2,10 +2,10 @@ SHELL := /bin/bash
 include versions.env
 export
 
-.PHONY: help check-tools cluster gateway-api istio kgateway keycloak deploy-sidecar test-sidecar test-paths up verify-install down
+.PHONY: help check-tools cluster gateway-api istio kgateway keycloak deploy-sidecar test-sidecar test-paths deploy-jwt test-jwt up verify-install down
 
 help:
-	@echo "Targets: check-tools cluster gateway-api istio kgateway keycloak deploy-sidecar test-sidecar test-paths up verify-install down"
+	@echo "Targets: check-tools cluster gateway-api istio kgateway keycloak deploy-sidecar test-sidecar test-paths deploy-jwt test-jwt up verify-install down"
 
 check-tools:
 	@for t in minikube kubectl helm gh docker openssl jq curl; do \
@@ -35,6 +35,12 @@ test-sidecar:
 
 test-paths:
 	./tests/test-paths.sh
+
+deploy-jwt:
+	./scripts/deploy-jwt.sh
+
+test-jwt:
+	./tests/test-jwt.sh
 
 up: cluster gateway-api istio kgateway verify-install
 
