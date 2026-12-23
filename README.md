@@ -20,6 +20,9 @@ See [versions.env](versions.env). Install uses Helm for Istio and kgateway (no d
 
 ```sh
 make check-tools
+make up          # minikube, Gateway API, Istio, kgateway
+make keycloak    # JWT issuer: realms issuer-a and issuer-b
+scripts/get-token.sh a   # access token from issuer-a
 ```
 
 More targets are added as the tasks land.
