@@ -7,8 +7,8 @@ What is tested:
 - Routing from kgateway into sidecar and ambient namespaces (same backend app in both)
 - JWT validation at the gateway with **multiple issuers** and **per-route** provider selection
 - Custom **401** response (JSON body, content-type, header)
-- Istio `RequestAuthentication` / `AuthorizationPolicy` as a second layer (phase 2, not in the first phase)
-- Migration from KrakenD to kgateway, keeping the Istio HTTP ext_authz (`CUSTOM` policy) layer. See [docs/krakend-migration.md](docs/krakend-migration.md)
+- Istio `RequestAuthentication` and claim-based rules inside the mesh (phase 2, not in the first phase)
+- Migration from KrakenD to kgateway, keeping the existing Istio HTTP ext_authz, enforced by an `AuthorizationPolicy` with `action: CUSTOM` on selected services (phase 1). See [docs/krakend-migration.md](docs/krakend-migration.md)
 
 Status: work in progress. See [docs/PLAN.md](docs/PLAN.md) for the plan and task list.
 
