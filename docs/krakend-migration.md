@@ -20,6 +20,8 @@ Diagram and comparison: [phase1-ext-authz.md](phase1-ext-authz.md).
 
 ## Checks during migration
 
+- KrakenD validated the JWT. kgateway now does this with a `GatewayExtension` (`jwt.providers`) and a `TrafficPolicy`. Set `forwardToken: true`, because kgateway strips the token by default.
+
 - `includeRequestHeadersInCheck` lists every header the authz service reads, and kgateway forwards them unchanged (including `Authorization`).
 - In ambient mode, kgateway routes through the Service or waypoint, not straight to pods. Otherwise the waypoint policy is skipped.
 - Logic KrakenD handled besides routing (rate limiting, header rewrites, aggregation) moves to `HTTPRoute` filters or a `TrafficPolicy`.

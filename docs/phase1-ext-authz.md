@@ -37,7 +37,7 @@ Source: [diagrams/phase1-ext-authz.drawio](diagrams/phase1-ext-authz.drawio). Re
 
 Source: [diagrams/phase1-case3-ambient-edge-sidecar-workloads.drawio](diagrams/phase1-case3-ambient-edge-sidecar-workloads.drawio).
 
-This is the smallest change for the current setup. All apps run in one namespace, `prod`, with sidecar injection. Today the path is LB → Istio ingress gateway (`Gateway` + `VirtualService`) → KrakenD (in `prod`, with a sidecar) → services (in `prod`, with sidecars). The `CUSTOM` check runs at each service's sidecar. The ext-authz service also runs in `prod`.
+This is the smallest change for the current setup. All apps run in one namespace, `prod`, with sidecar injection. Today the path is LB → Istio ingress gateway (`Gateway` + `VirtualService`) → KrakenD (in `prod`, with a sidecar) → services (in `prod`, with sidecars). KrakenD validates the incoming JWT. The `CUSTOM` check runs at each service's sidecar. The ext-authz service also runs in `prod`.
 
 - **Removed:**
   - KrakenD.
@@ -46,6 +46,7 @@ This is the smallest change for the current setup. All apps run in one namespace
   - kgateway in `kgateway-system`, with that namespace labeled `istio.io/dataplane-mode=ambient`.
   - One listener with `allowedRoutes.namespaces.from: Selector`, matching `prod`. The default `Same` would reject routes from `prod`.
   - `HTTPRoute`s in `prod`, with `parentRefs` pointing to the Gateway in `kgateway-system`. A route in the same namespace as its Service needs no `ReferenceGrant`.
+- **JWT validation moves to kgateway:** a `GatewayExtension` with `jwt.providers`, attached by a `TrafficPolicy`. Set `forwardToken: true` on each provider. By default kgateway strips the JWT after validating it. The `CUSTOM` check runs later at the service sidecar, so without this setting the authz service never sees `Authorization`. `claimsToHeaders` can also copy claims, such as `sub`, into headers.
 - **Unchanged:**
   - the `prod` sidecars
   - the `CUSTOM` `AuthorizationPolicy` with `selector.matchLabels`
@@ -93,7 +94,7 @@ Not yet tested in the cluster: traffic from a sidecar workload to an ambient wor
 
 Only the edge changes. Check these when moving:
 
-- `includeRequestHeadersInCheck` lists every header the authz service reads, and kgateway forwards them unchanged (including `Authorization`).
+- `includeRequestHeadersInCheck` lists every header the authz service reads, and kgateway forwards them unchanged. For `Authorization` this needs `forwardToken: true` on the kgateway JWT provider.
 - Anything KrakenD did besides routing (header rewrites, rate limits, path rewrites) moves to `HTTPRoute` filters or a `TrafficPolicy`.
 - Rules that match on the caller's identity (`source.principals`, `source.namespaces`) must allow kgateway's identity, because it runs outside the mesh.
 
@@ -114,5 +115,7 @@ Not yet verified in the cluster: the `targetRefs` form for a `CUSTOM` policy on 
 
 - Gateway API concepts: `allowedRoutes.namespaces.from` defaults to `Same` (gateway-api.sigs.k8s.io/docs/concepts/).
 - kgateway sample app: an `HTTPRoute` in the Service's namespace needs no `ReferenceGrant` (kgateway.dev/docs/envoy/latest/install/sample-app/).
+
+- kgateway, basic JWT policy: the gateway strips the JWT by default, and `forwardToken: true` keeps it (kgateway.dev/docs/envoy/latest/security/jwt/simple/basic/). The `JWTProvider` fields are in kgateway.dev/docs/envoy/latest/reference/api/.
 
 Only OSS docs are used (istio.io, kgateway.dev). Solo Enterprise docs from the docs MCP are not used as a source.
