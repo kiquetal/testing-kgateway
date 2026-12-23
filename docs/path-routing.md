@@ -1,83 +1,79 @@
-# Path routing: an API under `/v1/mobile/invoices`
+# Path routing: everything under `/v1/mobile/invoices`
 
-How to expose an API that serves many paths below one base path, and how to send one sub-path somewhere else. Tested on minikube `kgw`, 2026-12-23 (`make test-paths`).
+One `PathPrefix` rule works as a wildcard for every path under one base path. There is no rewrite, so the backend receives the path exactly as the client sent it. Tested on minikube `kgw`, 2026-12-23 (`make test-paths`).
 
-## Short answer
-
-You do not list every path of the API. One `PathPrefix` rule on the base path covers all paths below it, and the request path goes to the backend unchanged. Add more rules only for sub-paths that need a different backend, a rewrite or a different policy.
+## Route
 
 ```yaml
-rules:
-  - matches:
-      - path: { type: PathPrefix, value: /v1/mobile/invoices }
-    backendRefs:
-      - { name: invoices-api, port: 8000 }
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: invoices
+  namespace: demo-sidecar
+spec:
+  parentRefs:
+    - name: http
+      namespace: kgateway-system
+  hostnames:
+    - api.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/mobile/invoices
+      backendRefs:
+        - name: invoices-api
+          port: 8000
 ```
 
-## What the lab deploys
+Gateway API has no `*` syntax. `PathPrefix` is the wildcard. Write `/v1/mobile/invoices`, not `/v1/mobile/invoices/*`.
 
 ```
-client, host: api.example.com
+api.example.com --> kgateway proxy
    |
-   v
-kgateway proxy (Gateway http, kgateway-system)
+   |-- /v1/mobile/invoices          -+
+   |-- /v1/mobile/invoices/         |  PathPrefix /v1/mobile/invoices
+   |-- /v1/mobile/invoices/a/b/c... |  path unchanged
+   |-- any method, any query       -+--> invoices-api (demo-sidecar)
    |
-   |  HTTPRoute "invoices" (demo-sidecar)
-   |
-   |-- PathPrefix /v1/mobile/invoices/reports   (longest prefix, wins)
-   |      URLRewrite ReplacePrefixMatch -> /anything/reports
-   |      -> httpbin            receives /anything/reports/2026/q4
-   |
-   |-- PathPrefix /v1/mobile/invoices           (everything else below the base path)
-   |      no rewrite, path passed through
-   |      -> invoices-api       receives /v1/mobile/invoices/get, /anything/123/items?page=2, ...
-   |
-   '-- no match (/v1/mobile/invoicesXYZ, /v1/mobile/other, /V1/...) -> 404 from kgateway
+   '-- /v1/mobile/invoicesXYZ, /v1/mobile/other, /v1/mobile, /V1/... --> 404 from kgateway
 ```
 
-- `invoices-api` is go-httpbin started with `-prefix /v1/mobile/invoices`, so it serves its whole API under that base path, like a real service would.
-- In the manifest, the general rule is listed **before** the specific one. The specific one still wins, so the longest prefix decides, not the order of the rules.
-
-Files: `manifests/sidecar/invoices-api.yaml`, `manifests/sidecar/httproute-invoices.yaml`, `tests/test-paths.sh`.
+`invoices-api` is go-httpbin started with `-prefix /v1/mobile/invoices`. It serves its whole API under that base path, like a real service would. Files: `manifests/sidecar/invoices-api.yaml`, `manifests/sidecar/httproute-invoices.yaml`, `tests/test-paths.sh`.
 
 ## Results
 
-| Request path | Status | Backend | Path the backend received |
-|---|---|---|---|
-| `/v1/mobile/invoices/get` | 200 | invoices-api | `/v1/mobile/invoices/get` |
-| `/v1/mobile/invoices/anything/123/items?page=2` | 200 | invoices-api | `/v1/mobile/invoices/anything/123/items?page=2` |
-| `/v1/mobile/invoices/status/201` | 201 | invoices-api | (status passed through from the backend) |
-| `/v1/mobile/invoices/reports/2026/q4` | 200 | httpbin | `/anything/reports/2026/q4` |
-| `/v1/mobile/invoicesXYZ` | 404 | none | |
-| `/v1/mobile/other` | 404 | none | |
-| `/V1/mobile/invoices/get` | 404 | none | |
+Each request carries a unique `rid` query value. "Reached backend" means the request shows up in the invoices-api log, and "received" is the URI from that log.
 
-The backend is identified from `X-Forwarded-Client-Cert` (`By=spiffe://.../sa/<name>`). For invoices-api, the received path comes from its own request log (`uri=`), because go-httpbin leaves its prefix out of the URL it echoes.
+| Method | Request path | Status | Reached backend | Backend received |
+|---|---|---|---|---|
+| GET | `/v1/mobile/invoices` | 307 | yes | `/v1/mobile/invoices` (go-httpbin redirects to the trailing slash) |
+| GET | `/v1/mobile/invoices/` | 200 | yes | `/v1/mobile/invoices/` |
+| GET | `/v1/mobile/invoices/get` | 200 | yes | `/v1/mobile/invoices/get` |
+| GET | `/v1/mobile/invoices/anything/123` | 200 | yes | `/v1/mobile/invoices/anything/123` |
+| GET | `/v1/mobile/invoices/anything/a/b/c/d/e/f` | 200 | yes | same, 8 segments deep |
+| GET | `/v1/mobile/invoices/anything/123/items?page=2` | 200 | yes | same, query kept |
+| POST | `/v1/mobile/invoices/anything/123/pay` | 200 | yes | same |
+| DELETE | `/v1/mobile/invoices/anything/123` | 200 | yes | same |
+| GET | `/v1/mobile/invoices/does-not-exist` | 404 | **yes** | the backend has no such path, so this is the app's own 404 |
+| GET | `/v1/mobile/invoicesXYZ` | 404 | no | kgateway 404, not a whole segment |
+| GET | `/v1/mobile/other` | 404 | no | kgateway 404 |
+| GET | `/v1/mobile` | 404 | no | kgateway 404, shorter than the prefix |
+| GET | `/V1/mobile/invoices/get` | 404 | no | kgateway 404, matching is case-sensitive |
 
-## Rules (Gateway API spec)
+So a 404 can come from two places. If the path is under the prefix, the backend answers. If it is outside the prefix, kgateway answers and the backend never sees the request.
+
+## Matching rules (Gateway API spec)
 
 | Topic | Rule |
 |---|---|
 | `PathPrefix` | matches whole path segments and is case-sensitive. `/abc` matches `/abc`, `/abc/` and `/abc/def`, but not `/abcd` |
-| `Exact` | only that path. `/abc` does not match `/abc/` |
-| Several rules match | precedence: `Exact` path, then the longest `PathPrefix`, then method, then the most header matches, then the most query param matches. If still tied, the first rule in the list wins |
-| No rule matches | 404 |
-| Path to the backend | unchanged unless a `URLRewrite` filter is set |
-| `ReplacePrefixMatch` | replaces only the matched prefix and keeps the rest. Only valid with a `PathPrefix` match |
-| `ReplaceFullPath` | replaces the whole path |
-
-## Common patterns
-
-| Backend expects | Rule |
-|---|---|
-| the full public path (`/v1/mobile/invoices/...`) | `PathPrefix` only, no filter (this lab's `invoices-api`) |
-| paths without the base (`/...`) | `PathPrefix` + `URLRewrite` `ReplacePrefixMatch: /` |
-| a different base (`/api/invoices/...`) | `PathPrefix` + `ReplacePrefixMatch: /api/invoices` |
-| one sub-path served by another service | an extra rule with the longer prefix and its own `backendRefs` |
-| only some methods (for example `GET` on reports) | add `method: GET` to the match |
+| Methods and query | not part of the match unless you add `method` or `queryParams` |
+| Path to the backend | unchanged unless a `URLRewrite` filter is set (none here) |
+| No rule matches | 404 from the gateway |
 
 ## Compared with KrakenD
 
-KrakenD lists each endpoint (`url_pattern`) and maps it to a backend URL. With kgateway, one `PathPrefix` rule covers the whole API, and the backend keeps its own routing. If you want only some paths to be reachable, as with a KrakenD endpoint list, add `Exact` or narrower `PathPrefix` rules for those paths and no catch-all.
+KrakenD lists each endpoint (`url_pattern`). Here, one `PathPrefix` rule covers the whole API, and the backend keeps its own routing. If only some paths should be public, as with a KrakenD endpoint list, use `Exact` or narrower `PathPrefix` rules and no catch-all.
 
-Sources: gateway-api.sigs.k8s.io/reference/api-spec (PathMatchType, HTTPRouteRule precedence), gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/, `kubectl explain httproute.spec.rules.filters.urlRewrite.path`.
+Sources: gateway-api.sigs.k8s.io/reference/api-spec (PathMatchType, HTTPRouteRule), `kubectl explain httproute.spec.rules.matches`.
