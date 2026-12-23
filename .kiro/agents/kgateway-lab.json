@@ -12,7 +12,7 @@
     "grep",
     "glob",
     "code",
-    "todo",
+    "todo_list",
     "introspect",
     "@drawio"
   ],
@@ -25,7 +25,10 @@
     "introspect",
     "web_fetch",
     "web_search",
-    "@drawio"
+    "@drawio",
+    "shell",
+    "write",
+    "todo_list"
   ],
   "resources": [
     "file://.kiro/steering/**/*.md",
