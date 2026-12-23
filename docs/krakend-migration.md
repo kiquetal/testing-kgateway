@@ -1,6 +1,6 @@
 # KrakenD to kgateway migration
 
-Status: outline. Filled in by task 9 in [PLAN.md](PLAN.md).
+Status: design based on the official docs, not tested in the lab yet. Tasks 5, 6 and 9 in [PLAN.md](PLAN.md) test it.
 
 ## Scope
 

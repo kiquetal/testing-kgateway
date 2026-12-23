@@ -1,5 +1,7 @@
 # Phase 1: ext_authz with kgateway, sidecar vs ambient
 
+Status: design based on the official docs, not tested in the lab yet.
+
 kgateway replaces KrakenD at the edge. The Istio ext_authz layer (HTTP provider, `AuthorizationPolicy` with `action: CUSTOM`) is not changed.
 
 ![Sidecar vs ambient ext_authz flow](diagrams/phase1-ext-authz.png)
