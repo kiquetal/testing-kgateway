@@ -1,6 +1,6 @@
 # JWT at the gateway (task 5)
 
-Status: part 1 done (providers defined, not enforced). Part 2 (TrafficPolicy and tests) is next.
+Status: parts 1 and 2 done and tested (`make deploy-jwt`, `make test-jwt`). Expired-token case still to test.
 
 ## Part 1: providers (2026-12-23)
 
@@ -46,6 +46,52 @@ The `ReferenceGrant` is needed because the Keycloak Service is in another namesp
 | Request through kgateway with no token / `Bearer garbage` | 200 / 200, nothing enforced yet (baseline) |
 | `make test-sidecar`, `make test-paths` | still pass |
 
-## Part 2 (next)
+## Part 2: enforce on the invoices route (2026-12-23)
 
-`TrafficPolicy` on the Gateway with `jwtAuth.extensionRef: jwt`, then `tests/test-jwt.sh`: token from IdP1 or IdP2 → 200; no, expired, tampered or unknown-issuer token → 401; the backend still receives `Authorization`.
+A `TrafficPolicy` in `demo-sidecar` targets only the `invoices` HTTPRoute. The `httpbin` route has no policy and stays open.
+
+```yaml
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: invoices-jwt
+  namespace: demo-sidecar          # same namespace as the HTTPRoute
+spec:
+  targetRefs:
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: invoices }
+  jwtAuth:
+    extensionRef: { name: jwt, namespace: kgateway-system }
+```
+
+```
+client --> kgateway proxy
+             |-- api.example.com /v1/mobile/invoices/*  -- TrafficPolicy invoices-jwt --> jwt_authn (idp1 OR idp2)
+             |        valid token  -> invoices-api (Authorization forwarded)
+             |        otherwise    -> 401 from kgateway, backend not called
+             '-- sidecar.example.com/*  -- no policy --> httpbin (open)
+```
+
+Status: `Accepted=True` (Policy accepted), `Attached=True` (Attached to all targets). The `GatewayExtension` still shows no status after it is referenced, so an empty status is normal for this kgateway version.
+
+### Results (`make test-jwt`)
+
+| Request | Status | Body from kgateway |
+|---|---|---|
+| invoices, token from idp1 (issuer-a) | 200 | |
+| invoices, token from idp2 (issuer-b) | 200 | |
+| invoices, no token | 401 | `Jwt is missing` |
+| invoices, `Bearer garbage` | 401 | `Jwt is not in the form of Header.Payload.Signature ...` |
+| invoices, idp1 token with a changed signature | 401 | `Jwt verification fails` |
+| invoices, token with issuer `https://unknown.example.com/` | 401 | `Jwt issuer is not configured` |
+| httpbin (no policy), no token | 200 | |
+| backend receives `Authorization` | yes, the original token (`forwardToken: true`) | |
+
+The 401 bodies are Envoy's default local replies. Task 6 replaces them with a custom JSON body.
+
+### Not tested yet
+
+| Case | Why |
+|---|---|
+| Expired token | tokens live 300s, plus Envoy's default 60s clock skew, so the test has to wait about 6 minutes |
+| Wrong audience | needs a client without the `kgw-lab` audience mapper |
+| Gateway-wide policy (`targetRefs` kind `Gateway`) | next step, matches the KrakenD "JWT on every route" setup |
