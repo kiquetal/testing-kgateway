@@ -3,6 +3,9 @@
 # Each request carries a unique rid query value. The invoices-api log shows whether the request
 # reached the backend and which URI it received; if it is not in the log, kgateway answered.
 set -uo pipefail
+cd "$(dirname "$0")/.."
+# the invoices route requires a JWT (task 5); send a valid idp1 token so only path matching is tested
+tok=$(./scripts/get-token.sh a)
 port="${GW_LOCAL_PORT:-18082}"
 kubectl -n kgateway-system port-forward svc/http "$port:8080" >/dev/null 2>&1 &
 pf=$!
@@ -14,7 +17,7 @@ check() { # method path expected_code expected_reaches_backend(yes|no)
   local method="$1" path="$2" want="$3" want_reach="$4" sep rid code uri reach ok=ok
   n=$((n+1)); rid="t$$-$n"
   case "$path" in *\?*) sep='&';; *) sep='?';; esac
-  code=$(curl -s -o /dev/null -w '%{http_code}' -X "$method" "http://localhost:$port$path${sep}rid=$rid" -H 'host: api.example.com')
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X "$method" "http://localhost:$port$path${sep}rid=$rid" -H 'host: api.example.com' -H "Authorization: Bearer $tok")
   sleep 0.3
   uri=$(kubectl -n demo-sidecar logs deploy/invoices-api -c invoices-api --since=30s 2>/dev/null \
         | grep "rid=$rid" | tail -1 | sed -n 's/.* uri="\{0,1\}\([^" ]*\)"\{0,1\} route=.*/\1/p')
