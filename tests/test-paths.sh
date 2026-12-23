@@ -1,41 +1,44 @@
 #!/usr/bin/env bash
-# Path routing under /v1/mobile/invoices through kgateway (host api.example.com).
-# For each request: status, which backend answered (from X-Forwarded-Client-Cert By=...sa/<name>),
-# and the path the backend received.
+# "Wildcard" test: one PathPrefix rule on /v1/mobile/invoices, no rewrite (host api.example.com).
+# Each request carries a unique rid query value. The invoices-api log shows whether the request
+# reached the backend and which URI it received; if it is not in the log, kgateway answered.
 set -uo pipefail
 port="${GW_LOCAL_PORT:-18082}"
 kubectl -n kgateway-system port-forward svc/http "$port:8080" >/dev/null 2>&1 &
 pf=$!
-out=$(mktemp)
-trap 'kill $pf 2>/dev/null || true; rm -f "$out"' EXIT
+trap 'kill $pf 2>/dev/null || true' EXIT
 for _ in $(seq 1 30); do curl -s -o /dev/null "http://localhost:$port/" && break; sleep 0.5; done
 
-fail=0
-check() { # path expected_code expected_backend(or -) expected_upstream_path(or -)
-  local path="$1" want="$2" want_be="$3" want_up="$4"
-  local code be up
-  code=$(curl -s -o "$out" -w '%{http_code}' "http://localhost:$port$path" -H 'host: api.example.com')
-  be=$(jq -r '.headers["X-Forwarded-Client-Cert"][0] // ""' "$out" 2>/dev/null | sed -n 's#.*By=spiffe://[^;]*/sa/\([^;]*\).*#\1#p')
-  if [ "$be" = invoices-api ]; then
-    # go-httpbin -prefix leaves its own prefix out of the echoed url, so read the received URI from its log
-    sleep 0.3
-    up=$(kubectl -n demo-sidecar logs deploy/invoices-api -c invoices-api --tail=1 | sed -n 's/.* uri="\{0,1\}\([^" ]*\)"\{0,1\} route=.*/\1/p')
-  else
-    up=$(jq -r '.url // ""' "$out" 2>/dev/null | sed -E 's#^https?://[^/]+##')
-  fi
-  local ok=ok
+fail=0; n=0
+check() { # method path expected_code expected_reaches_backend(yes|no)
+  local method="$1" path="$2" want="$3" want_reach="$4" sep rid code uri reach ok=ok
+  n=$((n+1)); rid="t$$-$n"
+  case "$path" in *\?*) sep='&';; *) sep='?';; esac
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X "$method" "http://localhost:$port$path${sep}rid=$rid" -H 'host: api.example.com')
+  sleep 0.3
+  uri=$(kubectl -n demo-sidecar logs deploy/invoices-api -c invoices-api --since=30s 2>/dev/null \
+        | grep "rid=$rid" | tail -1 | sed -n 's/.* uri="\{0,1\}\([^" ]*\)"\{0,1\} route=.*/\1/p')
+  if [ -n "$uri" ]; then reach=yes; else reach=no; fi
   [ "$code" = "$want" ] || ok=FAIL
-  [ "$want_be" = - ] || [ "$be" = "$want_be" ] || ok=FAIL
-  [ "$want_up" = - ] || [ "$up" = "$want_up" ] || ok=FAIL
+  [ "$reach" = "$want_reach" ] || ok=FAIL
+  # the backend must get the path exactly as sent (no rewrite)
+  [ "$reach" = no ] || [ "${uri%%rid=*}" = "$path$sep" ] || ok=FAIL
   [ "$ok" = ok ] || fail=1
-  printf '%-4s %-48s -> %s  backend=%-13s upstream_path=%s\n' "$ok" "$path" "$code" "${be:--}" "${up:--}"
+  printf '%-4s %-6s %-46s -> %s  reached_backend=%-3s received=%s\n' "$ok" "$method" "$path" "$code" "$reach" "${uri:--}"
 }
 
-check /v1/mobile/invoices/get                         200 invoices-api /v1/mobile/invoices/get
-check '/v1/mobile/invoices/anything/123/items?page=2' 200 invoices-api '/v1/mobile/invoices/anything/123/items?page=2'
-check /v1/mobile/invoices/status/201                  201 -            -
-check /v1/mobile/invoices/reports/2026/q4             200 httpbin      /anything/reports/2026/q4
-check /v1/mobile/invoicesXYZ                          404 -            -
-check /v1/mobile/other                                404 -            -
-check /V1/mobile/invoices/get                         404 -            -
+#     method path                                              code reaches
+check GET    /v1/mobile/invoices                                307  yes   # go-httpbin redirects to the trailing slash
+check GET    /v1/mobile/invoices/                               200  yes
+check GET    /v1/mobile/invoices/get                            200  yes
+check GET    /v1/mobile/invoices/anything/123                   200  yes
+check GET    /v1/mobile/invoices/anything/a/b/c/d/e/f           200  yes
+check GET    '/v1/mobile/invoices/anything/123/items?page=2'    200  yes
+check POST   /v1/mobile/invoices/anything/123/pay               200  yes
+check DELETE /v1/mobile/invoices/anything/123                   200  yes
+check GET    /v1/mobile/invoices/does-not-exist                 404  yes
+check GET    /v1/mobile/invoicesXYZ                             404  no
+check GET    /v1/mobile/other                                   404  no
+check GET    /v1/mobile                                         404  no
+check GET    /V1/mobile/invoices/get                            404  no
 exit $fail
