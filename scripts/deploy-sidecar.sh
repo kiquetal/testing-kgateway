@@ -10,7 +10,10 @@ kubectl apply -f manifests/sidecar/namespace.yaml
 kubectl apply -f manifests/sidecar/httpbin.yaml
 kubectl apply -f manifests/sidecar/httproute.yaml
 kubectl apply -f manifests/sidecar/peerauthentication.yaml
+kubectl apply -f manifests/sidecar/invoices-api.yaml
+kubectl apply -f manifests/sidecar/httproute-invoices.yaml
 
 kubectl -n demo-sidecar rollout status deploy/httpbin --timeout=180s
+kubectl -n demo-sidecar rollout status deploy/invoices-api --timeout=180s
 kubectl -n kgateway-system wait gateway/http --for=condition=Programmed --timeout=180s
 kubectl -n kgateway-system rollout status deploy/http --timeout=180s
