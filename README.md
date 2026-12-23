@@ -1,0 +1,24 @@
+# testing-kgateway
+
+Hands-on lab showing **kgateway** as the API gateway layer (Kubernetes **Gateway API**) in front of an **Istio** mesh, in both **sidecar** and **ambient** modes, on minikube.
+
+What is tested:
+
+- Routing from kgateway into sidecar and ambient namespaces (same backend app in both)
+- JWT validation at the gateway with **multiple issuers** and **per-route** provider selection
+- Custom **401** response (JSON body, content-type, header)
+- Istio `RequestAuthentication` / `AuthorizationPolicy` as a second layer
+
+Status: work in progress. See [docs/PLAN.md](docs/PLAN.md) for the plan and task list.
+
+## Pinned versions
+
+See [versions.env](versions.env). Install uses Helm for Istio and kgateway (no dependency on a local `istioctl`).
+
+## Quickstart
+
+```sh
+make check-tools
+```
+
+More targets are added as the tasks land.
