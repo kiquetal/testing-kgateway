@@ -2,10 +2,10 @@ SHELL := /bin/bash
 include versions.env
 export
 
-.PHONY: help check-tools cluster gateway-api istio kgateway up verify-install down
+.PHONY: help check-tools cluster gateway-api istio kgateway keycloak up verify-install down
 
 help:
-	@echo "Targets: check-tools cluster gateway-api istio kgateway up verify-install down"
+	@echo "Targets: check-tools cluster gateway-api istio kgateway keycloak up verify-install down"
 
 check-tools:
 	@for t in minikube kubectl helm gh docker openssl jq curl; do \
@@ -23,6 +23,9 @@ istio:
 
 kgateway:
 	./scripts/install-kgateway.sh
+
+keycloak:
+	./scripts/install-keycloak.sh
 
 up: cluster gateway-api istio kgateway verify-install
 
