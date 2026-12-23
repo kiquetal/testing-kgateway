@@ -20,6 +20,8 @@ Working on minikube `kgw` (checked with `make verify-install` and `scripts/get-t
 
 Not built yet: the ambient path, JWT validation at the gateway, ext_authz, the custom 401 and the access log. The migration and ext_authz docs are designs from the official docs, not tested. See [docs/PLAN.md](docs/PLAN.md) for the task list.
 
+Path routing under one base path (tested): [docs/path-routing.md](docs/path-routing.md)
+
 Day 2 scaling notes (design, not tested): [docs/day2-scaling.md](docs/day2-scaling.md)
 
 ## Pinned versions
