@@ -59,6 +59,16 @@ spec:
 
 Sources: kgateway.dev/docs/envoy/latest/security/jwt/simple/basic/, kgateway.dev/docs/envoy/latest/reference/api/ (`ValidationMode`, `JWTProvider`).
 
+## 401: custom JSON and SIEM logging
+
+Two `ListenerPolicy` settings on the Gateway, both from the kgateway OSS docs:
+
+- **Response:** `localReplies.mappers` with `statusCodeFilter` 401 and `bodyFormatOverride.json`, plus a header such as `x-auth-error`. The body copies the current KrakenD 401, so clients see no change. This only covers replies that kgateway generates itself. The ext_authz 403 comes from the `prod` sidecar and is not changed here.
+- **Logging:** `accessLog` with `fileSink` (`/dev/stdout`, `jsonFormat`) or `openTelemetry`, and a `statusCodeFilter`. The log shipper sends the lines to the SIEM, which counts them. Log the response code, `%RESPONSE_CODE_DETAILS%`, client IP, path and request ID. Do not log `Authorization`.
+- **Gateway 401 vs backend 401:** a JWT reject is a local reply, so it has no upstream host. The details field names the JWT filter. Verify both in lab.
+
+Sources: kgateway.dev/docs/envoy/latest/traffic-management/local-replies/, kgateway.dev/docs/envoy/latest/security/access-logging, kgateway.dev/docs/envoy/latest/reference/api/ (`LocalReplyConfig`, `AccessLog`, `StatusCodeFilter`).
+
 ## Checks during migration
 
 - KrakenD validated the JWT. kgateway now does this with a `GatewayExtension` (`jwt.providers`) and a `TrafficPolicy`. Set `forwardToken: true`, because kgateway strips the token by default.
