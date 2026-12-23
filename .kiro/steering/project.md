@@ -10,3 +10,4 @@ Lab: kgateway (Gateway API edge proxy) in front of an Istio mesh, sidecar (`demo
 - Ambient ingress: ingress controllers that send to pods directly skip the waypoint. Check the kgateway "Istio > Ambient > Ingress" docs for how to route via the Service/waypoint.
 - Workflow: one task from `docs/PLAN.md` at a time, small conventional commits (feat/fix/docs/chore), push to `main`. Ask before deleting clusters (`make down`) or creating public resources.
 - Never commit keys, tokens or `.tmp/` (see `.gitignore`).
+- Docs validation: use the `@kgateway-docs` MCP (`https://search.solo.io/mcp`, linked from kgateway.dev "Connect to Docs MCP") with product `kgateway-oss` for kgateway, `gateway-api` for Gateway API. Its Istio product is Solo Enterprise, so confirm Istio OSS behavior on istio.io. Validate claims before drawing diagrams, and mark anything not yet tested as "verify in lab".
