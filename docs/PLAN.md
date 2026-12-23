@@ -22,6 +22,11 @@ Client + JWT -> kgateway Envoy (Gateway/HTTPRoute, GatewayExtension + TrafficPol
 
 Layout: README.md, versions.env, Makefile, docs/{PLAN,architecture,sidecar,ambient,testing,krakend-migration,phase1-ext-authz}.md (docs/jwt.md in phase 2), docs/diagrams/, manifests/{common,sidecar,ambient}, scripts/{setup-minikube,install-keycloak,get-token,deploy,teardown,export-drawio}.sh, manifests/keycloak/, tests/{test-jwt,test-401,test-extauthz,run-all}.sh
 
+## Target flow (phase 1)
+Client gets a JWT from IdP1 or IdP2 -> kgateway validates it against either provider (one `GatewayExtension`, two providers OR-ed, `validationMode` Strict, `forwardToken: true`) -> `HTTPRoute` -> service sidecar runs the `CUSTOM` ext_authz check with the token -> app. IdP1 is Keycloak `issuer-a`. IdP2 is Keycloak `issuer-b` as a stand-in, replaced by an Auth0 dev tenant when available (`Backend` + `BackendConfigPolicy` TLS, `iss` with trailing slash, `audiences`).
+
+Tests: IdP1 token + allow = 200; IdP2 token + allow = 200; no, expired, tampered or unknown-issuer token = 401 at the gateway and the authz service is not called; valid token + authz deny = 403 from the sidecar; the authz service receives `Authorization` for tokens from both IdPs.
+
 ## Tasks
 1. **Bootstrap**: rename folder, git init, GitHub repo, README, .gitignore, versions.env, PLAN.md, `make check-tools`.
 2. **Cluster**: minikube, Gateway API CRDs, Istio (ambient profile, per-namespace sidecar injection), kgateway via Helm. `make up`, `make verify-install`.
