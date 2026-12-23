@@ -22,7 +22,7 @@ client --> LB --> svc/http --> +--------+ +--------+ +--------+
                          ztunnel (one per node)               scales with nodes
                                   | HBONE mTLS
                                   v
-                    prod service pods (sidecar)               scale the apps as today
+                    app service pods (sidecar)               scale the apps as before
                                   | HTTP check, every request (also pod-to-pod)
                                   v
                     ext-authz service  x N replicas           scales with total traffic
@@ -33,9 +33,9 @@ client --> LB --> svc/http --> +--------+ +--------+ +--------+
 | Gateway proxy (`deploy/http`) | yes | requests and connections at the edge | `GatewayParameters`: `horizontalPodAutoscaler`, or fixed `deployment.replicas` (not both) |
 | kgateway controller | no | number of resources, not traffic | Helm `controller.replicaCount` (default 1); leader election is on by default |
 | JWT validation | inside the proxy | proxy CPU | JWKS cache (`jwks.remote.cacheDuration`, default 5m); optional token `cache` on the provider |
-| ztunnel | yes (gateway → prod hop) | nodes (DaemonSet) | watch its CPU on nodes that run gateway pods |
-| `prod` sidecars | yes | app replicas | unchanged |
-| ext-authz service | one check per request to a labeled service, including pod-to-pod calls | total traffic to labeled services | its own replicas, HPA and PDB; same as today with KrakenD |
+| ztunnel | yes (gateway → app hop) | nodes (DaemonSet) | watch its CPU on nodes that run gateway pods |
+| `apps` sidecars | yes | app replicas | unchanged |
+| ext-authz service | one check per request to a labeled service, including pod-to-pod calls | total traffic to labeled services | its own replicas, HPA and PDB; same as with KrakenD |
 
 ## Data plane: proxy settings
 
@@ -98,7 +98,7 @@ Each `Gateway` gets its own proxy Deployment, and one controller serves all of t
                   |               |
           deploy/public      deploy/partners      separate HPA, PDB, LB
                   \               /
-                   prod services
+                   app services
 ```
 
 ## Control plane

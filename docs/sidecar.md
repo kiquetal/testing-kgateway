@@ -1,6 +1,6 @@
 # Sidecar path (task 3)
 
-kgateway in `kgateway-system` routes to httpbin in `demo-sidecar`. `demo-sidecar` stands in for `prod`: sidecar injection, STRICT mTLS.
+kgateway in `kgateway-system` routes to httpbin in `demo-sidecar`. `demo-sidecar` stands in for `apps`: sidecar injection, STRICT mTLS.
 
 ```sh
 make deploy-sidecar
@@ -32,7 +32,7 @@ The `kgateway-system` namespace holds only the kgateway controller and the gatew
 What this shows for the migration (case 3):
 
 - The ambient-labeled gateway reaches a sidecar pod over mTLS. ztunnel carries the traffic and the sidecar accepts it under STRICT.
-- The caller identity that policies in `prod` see is `spiffe://cluster.local/ns/kgateway-system/sa/http`, not KrakenD's service account.
+- The caller identity that policies in `apps` see is `spiffe://cluster.local/ns/kgateway-system/sa/http`, not KrakenD's service account.
 - Right after the label is added, the first requests can still fail with 503 for a few seconds. The test retries.
 
 Not tested yet: JWT (task 5), ext_authz (task 9), custom 401 and access log (task 6).

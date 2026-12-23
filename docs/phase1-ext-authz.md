@@ -8,7 +8,7 @@ kgateway replaces KrakenD at the edge. The Istio ext_authz layer (HTTP provider,
 
 Source: [diagrams/phase1-ext-authz.drawio](diagrams/phase1-ext-authz.drawio). Regenerate the PNG with `scripts/export-drawio.sh docs/diagrams/phase1-ext-authz.drawio` (needs Docker).
 
-## Sidecar (`demo-sidecar`, current setup)
+## Sidecar (`demo-sidecar`, existing setup)
 
 1. The client calls kgateway. An `HTTPRoute` replaces the KrakenD endpoint.
 2. kgateway sends the request to the service over Istio mTLS. An `istio-proxy` container is injected into the gateway pod when the kgateway controller runs with `KGW_ENABLE_ISTIO_AUTO_MTLS=true`.
@@ -39,18 +39,18 @@ Source: [diagrams/phase1-ext-authz.drawio](diagrams/phase1-ext-authz.drawio). Re
 
 Source: [diagrams/phase1-case3-ambient-edge-sidecar-workloads.drawio](diagrams/phase1-case3-ambient-edge-sidecar-workloads.drawio).
 
-This is the smallest change for the current setup. All apps run in one namespace, `prod`, with sidecar injection. Today the path is LB → Istio ingress gateway (`Gateway` + `VirtualService`) → KrakenD (in `prod`, with a sidecar) → services (in `prod`, with sidecars). KrakenD validates the incoming JWT. The `CUSTOM` check runs at each service's sidecar. The ext-authz service also runs in `prod`.
+This is the smallest change for an existing sidecar setup. In this scenario all apps run in one namespace, `apps`, with sidecar injection. The existing path is LB → Istio ingress gateway (`Gateway` + `VirtualService`) → KrakenD (in `apps`, with a sidecar) → services (in `apps`, with sidecars). KrakenD validates the incoming JWT. The `CUSTOM` check runs at each service's sidecar. The ext-authz service also runs in `apps`.
 
 - **Removed:**
   - KrakenD.
   - The Istio ingress gateway with its `Gateway` and `VirtualService`. These stay until cutover, so both edges can run in parallel.
 - **Added:**
   - kgateway in `kgateway-system`, with that namespace labeled `istio.io/dataplane-mode=ambient`.
-  - One listener with `allowedRoutes.namespaces.from: Selector`, matching `prod`. The default `Same` would reject routes from `prod`.
-  - `HTTPRoute`s in `prod`, with `parentRefs` pointing to the Gateway in `kgateway-system`. A route in the same namespace as its Service needs no `ReferenceGrant`.
+  - One listener with `allowedRoutes.namespaces.from: Selector`, matching `apps`. The default `Same` would reject routes from `apps`.
+  - `HTTPRoute`s in `apps`, with `parentRefs` pointing to the Gateway in `kgateway-system`. A route in the same namespace as its Service needs no `ReferenceGrant`.
 - **JWT validation moves to kgateway:** a `GatewayExtension` with `jwt.providers`, attached by a `TrafficPolicy`. Set `forwardToken: true` on each provider. By default kgateway strips the JWT after validating it. The `CUSTOM` check runs later at the service sidecar, so without this setting the authz service never sees `Authorization`. `claimsToHeaders` can also copy claims, such as `sub`, into headers.
 - **Unchanged:**
-  - the `prod` sidecars
+  - the `apps` sidecars
   - the `CUSTOM` `AuthorizationPolicy` with `selector.matchLabels`
   - `extensionProviders`
   - the ext-authz service

@@ -18,7 +18,7 @@ Diagram and comparison: [phase1-ext-authz.md](phase1-ext-authz.md).
 | Sidecar (`demo-sidecar`) | `selector.matchLabels` on workload labels | sidecar Envoy |
 | Ambient (`demo-ambient`) | `targetRefs` to the waypoint Service or Gateway | waypoint (ztunnel is L4 only) |
 
-## JWT: prod pattern (every route needs a JWT)
+## JWT: every route needs a JWT
 
 In KrakenD, every published route uses the JWT validator, and no route is public. In kgateway, that is one `GatewayExtension` plus one `TrafficPolicy` that targets the Gateway:
 
@@ -53,7 +53,7 @@ spec:
 ```
 
 - The default `validationMode` is `Strict`, so a request without a valid token gets a 401. Do not use `AllowMissing` or `AllowMissingOrFailed`. Both let requests through without authentication.
-- The policy covers every route on the Gateway, including the `HTTPRoute`s in `prod`. A new route is protected as soon as it attaches.
+- The policy covers every route on the Gateway, including the `HTTPRoute`s in `apps`. A new route is protected as soon as it attaches.
 - If the `TrafficPolicy` is in a different namespace from the Gateway, the controller ignores it and requests return 200. Check that both resources show `Accepted`.
 - The `jwks.remote` fields are not filled in yet. Copy them from the kgateway API reference when the manifest is written, and verify them with `kubectl explain`.
 
@@ -63,7 +63,7 @@ Sources: kgateway.dev/docs/envoy/latest/security/jwt/simple/basic/, kgateway.dev
 
 Two `ListenerPolicy` settings on the Gateway, both from the kgateway OSS docs:
 
-- **Response:** `localReplies.mappers` with `statusCodeFilter` 401 and `bodyFormatOverride.json`, plus a header such as `x-auth-error`. The body copies the current KrakenD 401, so clients see no change. This only covers replies that kgateway generates itself. The ext_authz 403 comes from the `prod` sidecar and is not changed here.
+- **Response:** `localReplies.mappers` with `statusCodeFilter` 401 and `bodyFormatOverride.json`, plus a header such as `x-auth-error`. The body copies the existing KrakenD 401, so clients see no change. This only covers replies that kgateway generates itself. The ext_authz 403 comes from the `apps` sidecar and is not changed here.
 - **Logging:** `accessLog` with `fileSink` (`/dev/stdout`, `jsonFormat`) or `openTelemetry`, and a `statusCodeFilter`. The log shipper sends the lines to the SIEM, which counts them. Log the response code, `%RESPONSE_CODE_DETAILS%`, client IP, path and request ID. Do not log `Authorization`.
 - **Gateway 401 vs backend 401:** a JWT reject is a local reply, so it has no upstream host. The details field names the JWT filter. Verify both in lab.
 

@@ -64,7 +64,7 @@ kubectl get virtualservices -A                     # old routes
 kubectl get httproutes -A                          # new routes
 ```
 
-### Old world (today, prod)
+### Old world (existing setup)
 
 ```
                         istiod (istio-system)
@@ -81,10 +81,10 @@ kubectl get httproutes -A                          # new routes
                           |   spec.gateways: [<ns>/<gateway>]
                           |   spec.hosts, spec.http[].route[].destination
                           v
-                    KrakenD (prod, sidecar)  -- JWT validation
+                    KrakenD (apps, sidecar)  -- JWT validation
                           |
                           v
-                    services (prod, sidecar, CUSTOM ext_authz)
+                    services (apps, sidecar, CUSTOM ext_authz)
 ```
 
 ### New world (case 3)
@@ -100,13 +100,13 @@ kubectl get httproutes -A                          # new routes
                           |   spec.gatewayClassName: kgateway
                           |   spec.listeners: port, protocol, allowedRoutes
                           |
-                          | HTTPRoute (in prod)
+                          | HTTPRoute (in apps)
                           |   spec.parentRefs: kgateway-system/http
                           |   spec.hostnames, spec.rules[].backendRefs
                           |
                           | GatewayExtension + TrafficPolicy  -- JWT validation (task 5)
                           v
-                    services (prod, sidecar, CUSTOM ext_authz, unchanged)
+                    services (apps, sidecar, CUSTOM ext_authz, unchanged)
 ```
 
 ### Field mapping
@@ -125,7 +125,7 @@ kubectl get httproutes -A                          # new routes
 
 ### Check before deleting the old VirtualServices
 
-Istio docs: "A single VirtualService is used for sidecars inside the mesh as well as for one or more gateways." If a VirtualService in prod lists `mesh` in `spec.gateways` (or has no `gateways` field, which means `mesh`), it also changes routing between pods inside the mesh, not only at the edge. Removing it changes that in-mesh routing too. Check each one:
+Istio docs: "A single VirtualService is used for sidecars inside the mesh as well as for one or more gateways." If a VirtualService in apps lists `mesh` in `spec.gateways` (or has no `gateways` field, which means `mesh`), it also changes routing between pods inside the mesh, not only at the edge. Removing it changes that in-mesh routing too. Check each one:
 
 ```sh
 kubectl get virtualservices -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,GATEWAYS:.spec.gateways
@@ -147,7 +147,7 @@ The kgateway controller created the rest from the Gateway. Each of these objects
 | `Gateway/http` | us (`manifests/common/gateway.yaml`) | listener HTTP 8080; routes attach only from namespaces labeled `kgw-lab/expose=true` |
 | `deployment/http` | kgateway controller | the gateway proxy pod (container `kgateway-proxy`, image `envoy-wrapper:v2.5.3`). Client traffic goes through it. |
 | `service/http` | kgateway controller | type `LoadBalancer`, port 8080. On minikube the external IP stays `<pending>`, so the tests use `kubectl port-forward svc/http`. |
-| `serviceaccount/http` | kgateway controller | identity of the gateway proxy. In the mesh it is `spiffe://cluster.local/ns/kgateway-system/sa/http`, which is the caller that `prod` policies will see. |
+| `serviceaccount/http` | kgateway controller | identity of the gateway proxy. In the mesh it is `spiffe://cluster.local/ns/kgateway-system/sa/http`, which is the caller that `apps` policies will see. |
 | `configmap/http` | kgateway controller | proxy configuration for the `http` deployment |
 
 Other objects in the namespace were not added by task 3:

@@ -1,4 +1,4 @@
-# demo-sidecar plays the role of "prod": sidecar injection, routes allowed on the kgateway Gateway.
+# demo-sidecar plays the role of the app namespace: sidecar injection, routes allowed on the kgateway Gateway.
 apiVersion: v1
 kind: Namespace
 metadata:
