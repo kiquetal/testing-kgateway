@@ -18,7 +18,7 @@ make test-sidecar
 | `PeerAuthentication` `default` | `demo-sidecar` | `STRICT` |
 | Label `istio.io/dataplane-mode=ambient` | `kgateway-system` | puts the gateway proxy in the ambient mesh |
 
-The `kgateway-system` namespace contains only the kgateway controller (`kgateway`) and the gateway proxy (`http`, the Envoy created for the `Gateway`). The deployment and service named `http` take the Gateway's name. They are not the httpbin app, which runs only in `demo-sidecar`.
+The `kgateway-system` namespace holds only the kgateway controller and the gateway proxy named `http`. It does not run httpbin. See [kgateway-system-changes.md](kgateway-system-changes.md) for the changes, a backup and undo steps.
 
 ## Results (2026-12-23, minikube kgw)
 
