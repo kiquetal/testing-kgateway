@@ -6,6 +6,129 @@ What task 3 added to the `kgateway-system` namespace, why, and how to undo it. C
 
 The app is httpbin, and it runs only in `demo-sidecar`. The objects named `http` in `kgateway-system` belong to the **gateway proxy**, the Envoy that kgateway creates for the `Gateway` resource named `http`. The name `http` comes from the Gateway, and it means the listener protocol, not httpbin. kgateway's own docs name their sample Gateway `http` in the same way.
 
+## The two pods in `kgateway-system`
+
+| Pod | Container, image | Role | Carries client traffic? |
+|---|---|---|---|
+| `kgateway-...` | `controller`, `kgateway:v2.5.3` | **Control plane.** Watches `Gateway`, `HTTPRoute` and kgateway policies, builds Envoy config, and serves it over xDS on Service `kgateway` port `9977` (`grpc-xds`). Installed once by Helm (task 2). | no |
+| `http-...` | `kgateway-proxy`, `envoy-wrapper:v2.5.3` | **Data plane.** The Envoy for `Gateway/http`. Created by the controller when the Gateway was applied. Its config points to `kgateway.kgateway-system.svc.cluster.local` for xDS. | yes |
+
+```
+                    kubectl apply (Gateway, HTTPRoute, policies)
+                                   |
+                                   v
+                         +-------------------+
+                         | Kubernetes API    |
+                         +-------------------+
+                                   | watch
+                                   v
+  kgateway-system        +-------------------+
+                         | pod kgateway      |   control plane
+                         | (controller)      |   - creates deploy/svc/sa/cm "http" for Gateway/http
+                         +-------------------+   - serves Envoy config (xDS, port 9977)
+                                   | xDS config only, no client traffic
+                                   v
+  client --> svc/http -->+-------------------+
+             :8080       | pod http          |   data plane (Envoy)
+                         | (kgateway-proxy)  |   - listener 8080, routes, later JWT
+                         +-------------------+
+                                   | ztunnel, HBONE mTLS
+                                   v
+  demo-sidecar           +-------------------+
+                         | pod httpbin       |
+                         | app + istio-proxy |
+                         +-------------------+
+```
+
+Each new `Gateway` gets its own proxy deployment. One controller serves all of them.
+
+## Old world vs new world
+
+The old setup uses Istio's own APIs: an Istio `Gateway` and a `VirtualService`. The new one uses the Kubernetes Gateway API: a `Gateway` and an `HTTPRoute`. Both kinds are called `Gateway`, but they are different resources from different API groups:
+
+| Kind | API group | Used by |
+|---|---|---|
+| `Gateway` | `networking.istio.io/v1` | old world, configures the Istio ingress gateway pods |
+| `Gateway` | `gateway.networking.k8s.io/v1` | new world, kgateway (and Istio waypoints) |
+
+Both are installed in this cluster. `kubectl get gateway` is ambiguous here, so always use the full name:
+
+```sh
+kubectl get gateways.networking.istio.io -A        # old: Istio Gateway
+kubectl get gateways.gateway.networking.k8s.io -A  # new: Gateway API (kgateway)
+kubectl get virtualservices -A                     # old routes
+kubectl get httproutes -A                          # new routes
+```
+
+### Old world (today, prod)
+
+```
+                        istiod (istio-system)
+                          | xDS config
+                          v
+  client --> LB --> istio ingress gateway pods       <- installed separately (Helm/istioctl),
+                    (Envoy, label e.g. istio=ingressgateway)   always running
+                          ^
+                          | Gateway (networking.istio.io)
+                          |   spec.selector: picks the pods by label
+                          |   spec.servers: ports, hosts, TLS
+                          |
+                          | VirtualService
+                          |   spec.gateways: [<ns>/<gateway>]
+                          |   spec.hosts, spec.http[].route[].destination
+                          v
+                    KrakenD (prod, sidecar)  -- JWT validation
+                          |
+                          v
+                    services (prod, sidecar, CUSTOM ext_authz)
+```
+
+### New world (case 3)
+
+```
+                        kgateway controller (kgateway-system)
+                          | xDS config
+                          v
+  client --> LB --> svc/http --> pod http (Envoy)    <- created by the controller
+                          ^                             from the Gateway resource
+                          |
+                          | Gateway (gateway.networking.k8s.io)
+                          |   spec.gatewayClassName: kgateway
+                          |   spec.listeners: port, protocol, allowedRoutes
+                          |
+                          | HTTPRoute (in prod)
+                          |   spec.parentRefs: kgateway-system/http
+                          |   spec.hostnames, spec.rules[].backendRefs
+                          |
+                          | GatewayExtension + TrafficPolicy  -- JWT validation (task 5)
+                          v
+                    services (prod, sidecar, CUSTOM ext_authz, unchanged)
+```
+
+### Field mapping
+
+| Old (Istio API) | New (Gateway API + kgateway) |
+|---|---|
+| istiod configures the ingress pods | kgateway controller configures the `http` pods |
+| ingress gateway Deployment, installed separately and selected by label (`Gateway.spec.selector`) | proxy Deployment created per `Gateway`, chosen by `gatewayClassName: kgateway` |
+| `Gateway.spec.servers[].port`, `hosts`, `tls` | `Gateway.spec.listeners[].port`, `protocol`, `hostname`, `tls` |
+| `VirtualService.spec.gateways` | `HTTPRoute.spec.parentRefs` |
+| `VirtualService.spec.hosts` | `HTTPRoute.spec.hostnames` |
+| `VirtualService.spec.http[].match` | `HTTPRoute.spec.rules[].matches` |
+| `VirtualService.spec.http[].route[].destination` | `HTTPRoute.spec.rules[].backendRefs` |
+| any namespace can bind to a gateway by name | the listener's `allowedRoutes` decides which namespaces may attach (here `kgw-lab/expose=true`) |
+| JWT in KrakenD | `GatewayExtension` + `TrafficPolicy` on the Gateway |
+
+### Check before deleting the old VirtualServices
+
+Istio docs: "A single VirtualService is used for sidecars inside the mesh as well as for one or more gateways." If a VirtualService in prod lists `mesh` in `spec.gateways` (or has no `gateways` field, which means `mesh`), it also changes routing between pods inside the mesh, not only at the edge. Removing it changes that in-mesh routing too. Check each one:
+
+```sh
+kubectl get virtualservices -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,GATEWAYS:.spec.gateways
+```
+
+Sources: istio.io/latest/docs/reference/config/networking/gateway/, istio.io/latest/docs/reference/config/networking/virtual-service/, kgateway.dev/docs/envoy/latest/install/sample-app/. Pod roles, the xDS port and the ownerReferences were checked in the cluster. The old-world diagram shows the usual Istio install. Your ingress namespace and labels may differ.
+
 ## What was added
 
 Task 3 made two changes:
