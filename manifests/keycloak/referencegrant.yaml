@@ -1,0 +1,15 @@
+# Allow GatewayExtensions in kgateway-system to reference the Keycloak Service (JWKS fetch).
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: allow-kgateway-jwks
+  namespace: keycloak
+spec:
+  from:
+    - group: gateway.kgateway.dev
+      kind: GatewayExtension
+      namespace: kgateway-system
+  to:
+    - group: ""
+      kind: Service
+      name: keycloak
