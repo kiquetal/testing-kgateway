@@ -1,6 +1,6 @@
 # JWT at the gateway (task 5)
 
-Status: parts 1 and 2 done and tested (`make deploy-jwt`, `make test-jwt`). Expired-token case still to test.
+Status: parts 1 and 2 done and tested (`make deploy-jwt`, `make test-jwt`), including token expiry.
 
 ## Part 1: providers (2026-12-23)
 
@@ -88,10 +88,34 @@ Status: `Accepted=True` (Policy accepted), `Attached=True` (Attached to all targ
 
 The 401 bodies are Envoy's default local replies. Task 6 replaces them with a custom JSON body.
 
+### Token expiry (tested by hand, 2026-12-23)
+
+Keycloak tokens live 300s (`accessTokenLifespan` in `manifests/keycloak/realms/*.json`). kgateway adds a clock skew of 60s by default (`providers[].clockSkew`, "If unspecified, the Envoy default of 60s is used"). So a token is accepted until `exp + 60s`.
+
+| Time | Same token | Result |
+|---|---|---|
+| 20:08:07 | just issued (iat 20:07:52, exp 20:12:52) | 200 |
+| 20:13:59 | after exp + 60s skew | 401 `Jwt is expired` |
+
+Not in `make test-jwt`, because it needs a 6-minute wait.
+
+### Example 401 (no token)
+
+```
+HTTP/1.1 401 Unauthorized
+www-authenticate: Bearer realm="http://api.example.com/v1/mobile/invoices/get"
+content-length: 14
+content-type: text/plain
+server: envoy
+
+Jwt is missing
+```
+
+No `x-envoy-upstream-service-time` header, so the backend was not called. Task 6 replaces this text body with a custom JSON body.
+
 ### Not tested yet
 
 | Case | Why |
 |---|---|
-| Expired token | tokens live 300s, plus Envoy's default 60s clock skew, so the test has to wait about 6 minutes |
 | Wrong audience | needs a client without the `kgw-lab` audience mapper |
 | Gateway-wide policy (`targetRefs` kind `Gateway`) | next step, matches the KrakenD "JWT on every route" setup |
