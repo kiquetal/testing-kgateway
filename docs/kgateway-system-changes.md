@@ -44,6 +44,10 @@ Each new `Gateway` gets its own proxy deployment. One controller serves all of t
 
 ## Old world vs new world
 
+![Istio ingress gateway vs kgateway](diagrams/kgateway-vs-istio-ingress.png)
+
+Source: [diagrams/kgateway-vs-istio-ingress.drawio](diagrams/kgateway-vs-istio-ingress.drawio). Red dashed boxes are removed at cutover, green boxes are new, yellow boxes are unchanged.
+
 The old setup uses Istio's own APIs: an Istio `Gateway` and a `VirtualService`. The new one uses the Kubernetes Gateway API: a `Gateway` and an `HTTPRoute`. Both kinds are called `Gateway`, but they are different resources from different API groups:
 
 | Kind | API group | Used by |
