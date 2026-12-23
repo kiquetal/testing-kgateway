@@ -1,0 +1,32 @@
+# JWT providers for the edge (task 5, part 1). Two IdPs; a token valid for either one is accepted.
+# Not enforced yet: nothing references this extension until a TrafficPolicy is added.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: GatewayExtension
+metadata:
+  name: jwt
+  namespace: kgateway-system
+spec:
+  jwt:
+    providers:
+      - name: idp1
+        issuer: http://keycloak.keycloak.svc.cluster.local:8080/realms/issuer-a
+        audiences: [kgw-lab]
+        forwardToken: true          # keep Authorization for the ext_authz check at the sidecar
+        jwks:
+          remote:
+            url: http://keycloak.keycloak.svc.cluster.local:8080/realms/issuer-a/protocol/openid-connect/certs
+            backendRef:
+              name: keycloak
+              namespace: keycloak
+              port: 8080
+      - name: idp2
+        issuer: http://keycloak.keycloak.svc.cluster.local:8080/realms/issuer-b
+        audiences: [kgw-lab]
+        forwardToken: true
+        jwks:
+          remote:
+            url: http://keycloak.keycloak.svc.cluster.local:8080/realms/issuer-b/protocol/openid-connect/certs
+            backendRef:
+              name: keycloak
+              namespace: keycloak
+              port: 8080
