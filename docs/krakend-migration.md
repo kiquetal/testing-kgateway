@@ -11,6 +11,8 @@ KrakenD, the edge gateway, is replaced by kgateway. The Istio ext_authz layer st
 
 ## Where the check runs
 
+Diagram: [diagrams/phase1-ext-authz.drawio](diagrams/phase1-ext-authz.drawio) (sidecar vs ambient flow and comparison table).
+
 | Mode | Policy scope | Enforced by |
 |------|--------------|-------------|
 | Sidecar (`demo-sidecar`) | `selector.matchLabels` on workload labels | sidecar Envoy |
