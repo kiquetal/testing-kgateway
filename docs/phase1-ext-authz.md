@@ -31,6 +31,31 @@ Source: [diagrams/phase1-ext-authz.drawio](diagrams/phase1-ext-authz.drawio). Re
 | Reaching the check | Service, sidecar terminates mTLS | Service labeled `istio.io/ingress-use-waypoint=true`, never pod IPs |
 | `extensionProviders` and authz service | unchanged | unchanged |
 
+## Case 3: kgateway in ambient mode, workloads keep their sidecars
+
+![Case 3: before and after](diagrams/phase1-case3-ambient-edge-sidecar-workloads.png)
+
+Source: [diagrams/phase1-case3-ambient-edge-sidecar-workloads.drawio](diagrams/phase1-case3-ambient-edge-sidecar-workloads.drawio).
+
+This is the smallest change for the current setup. KrakenD and its edge routing go away, and everything inside the mesh stays.
+
+- **Removed:** KrakenD, and the Istio edge `Gateway` + `VirtualService` that sat behind it. The "before" path is assumed from your description, so please confirm it.
+- **Added:** kgateway with an `HTTPRoute`. The `kgateway-system` namespace is labeled `istio.io/dataplane-mode=ambient`, so the node's ztunnel secures the hop to the mesh.
+- **Unchanged:**
+  - the sidecars
+  - the `CUSTOM` `AuthorizationPolicy` with `selector.matchLabels`
+  - `extensionProviders`
+  - the authz service
+- **Waypoint:** none, because the sidecar still runs the L7 ext_authz check.
+
+Why the hop works (Istio OSS, ambient data plane): when the destination has Istio proxy capabilities, such as a sidecar, ztunnel upgrades the request to an HBONE tunnel. If a namespace has both labels, the sidecar takes precedence over ztunnel (Istio OSS, enable ambient mode).
+
+Keep these in mind:
+
+- Do not leave a `VirtualService` and an `HTTPRoute` on the same workload. Istio OSS documents that combination as undefined behavior.
+- The alternative for the gateway hop is the kgateway sidecar integration (`KGW_ENABLE_ISTIO_AUTO_MTLS=true`). The lab compares both options.
+- Verify in lab: the HBONE hop from the gateway's ztunnel to the sidecar pod, and that the `CUSTOM` check still runs (allow 200, deny 403).
+
 ## When a waypoint is needed
 
 Sidecar and ambient namespaces can run in the same cluster. Istio lets you opt namespaces or workloads into each mode, and workloads in different modes interoperate. A workload in a sidecar namespace keeps its sidecar and its `selector` policy. A workload in an ambient namespace is handled by ztunnel.
@@ -74,3 +99,8 @@ See also [krakend-migration.md](krakend-migration.md) and task 9 in [PLAN.md](PL
 
 Not yet verified in the cluster: the `targetRefs` form for a `CUSTOM` policy on the waypoint and the `includeRequestHeadersInCheck` forwarding. Task 9 tests both.
 - Istio, ambient overview and data plane modes: modes interoperate and can be opted into per namespace or workload (istio.io/latest/docs/ambient/overview/, istio.io/latest/docs/overview/dataplane-modes/).
+- Istio, ambient data plane: ztunnel upgrades traffic to a destination with a sidecar to HBONE (istio.io/latest/docs/ambient/architecture/data-plane/).
+- Istio, enable ambient mode: the sidecar takes precedence over ztunnel on pods that have both (istio.io/latest/docs/ambient/migrate/enable-ambient-mode/).
+- Istio, migrate policies: `VirtualService` with waypoints is Alpha, and mixing it with `HTTPRoute` on one workload is undefined (istio.io/latest/docs/ambient/migrate/migrate-policies/).
+
+Only OSS docs are used (istio.io, kgateway.dev). Solo Enterprise docs from the docs MCP are not used as a source.
