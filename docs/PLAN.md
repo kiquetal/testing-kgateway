@@ -20,7 +20,7 @@ Show kgateway as the API gateway layer (Kubernetes Gateway API) in front of an I
 ## Architecture
 Client + JWT -> kgateway Envoy (Gateway/HTTPRoute, GatewayExtension + TrafficPolicy) -> (a) mTLS via sidecar to `demo-sidecar` app, or (b) ztunnel -> waypoint -> `demo-ambient` app. jwks-server serves issuers A and B.
 
-Layout: README.md, versions.env, Makefile, docs/{PLAN,architecture,sidecar,ambient,jwt,testing}.md, manifests/{common,sidecar,ambient}, scripts/{setup-minikube,gen-jwt,deploy,teardown}.sh, tests/{test-jwt,test-401,run-all}.sh
+Layout: README.md, versions.env, Makefile, docs/{PLAN,architecture,sidecar,ambient,testing,krakend-migration,phase1-ext-authz}.md (docs/jwt.md in phase 2), docs/diagrams/, manifests/{common,sidecar,ambient}, scripts/{setup-minikube,gen-jwt,deploy,teardown,export-drawio}.sh, tests/{test-jwt,test-401,test-extauthz,run-all}.sh
 
 ## Tasks
 1. **Bootstrap**: rename folder, git init, GitHub repo, README, .gitignore, versions.env, PLAN.md, `make check-tools`.
