@@ -1,0 +1,45 @@
+# httpbin backend (go-httpbin), from the kgateway docs sample, without the extra curl/hey containers.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: httpbin
+  namespace: demo-sidecar
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin
+  namespace: demo-sidecar
+  labels:
+    app: httpbin
+spec:
+  selector:
+    app: httpbin
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: httpbin
+  namespace: demo-sidecar
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: httpbin
+  template:
+    metadata:
+      labels:
+        app: httpbin
+    spec:
+      serviceAccountName: httpbin
+      containers:
+        - name: httpbin
+          image: docker.io/mccutchen/go-httpbin:2.26.0
+          command: ["go-httpbin"]
+          args: ["-port", "8080"]
+          ports:
+            - containerPort: 8080
