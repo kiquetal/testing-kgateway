@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source versions.env
 
-helm repo add istio https://istio-release.storage.googleapis.com/charts >/dev/null 2>&1 || true
+helm repo add istio https://blob.istio.io/istio-release/charts --force-update >/dev/null
 helm repo update istio >/dev/null
 
 helm upgrade -i istio-base istio/base -n istio-system --create-namespace \
