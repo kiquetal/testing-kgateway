@@ -2,8 +2,31 @@
   "name": "kgateway-lab",
   "description": "testing-kgateway lab: kgateway (Gateway API) in front of Istio sidecar and ambient on minikube. JWT multi-issuer, per-route policy, custom 401. Knows the repo's plan, scripts, manifests and docs.",
   "prompt": "You work on the testing-kgateway lab. Follow .kiro/steering/project.md and docs/PLAN.md. Search the 'testing-kgateway repo' knowledge base for the plan, scripts, manifests and docs before answering questions about this project. Use the latest official kgateway and Istio documentation for CRD fields and install steps, and verify them before writing manifests. Work one plan task at a time, commit in small conventional commits and push to main. Ask the user before destructive actions such as deleting the minikube profile.",
-  "tools": ["read", "write", "shell", "knowledge", "web_fetch", "web_search", "grep", "glob", "code", "todo", "introspect"],
-  "allowedTools": ["read", "grep", "glob", "code", "knowledge", "introspect", "web_fetch", "web_search"],
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "knowledge",
+    "web_fetch",
+    "web_search",
+    "grep",
+    "glob",
+    "code",
+    "todo",
+    "introspect",
+    "@drawio"
+  ],
+  "allowedTools": [
+    "read",
+    "grep",
+    "glob",
+    "code",
+    "knowledge",
+    "introspect",
+    "web_fetch",
+    "web_search",
+    "@drawio"
+  ],
   "resources": [
     "file://.kiro/steering/**/*.md",
     "file://docs/PLAN.md",
@@ -14,10 +37,24 @@
       "name": "testing-kgateway repo",
       "description": "Plan, docs, scripts, manifests and tests for the kgateway + Istio sidecar/ambient lab",
       "indexType": "best",
-      "include": ["**/*.md", "**/*.yaml", "**/*.yml", "**/*.sh", "Makefile", "versions.env"],
-      "exclude": [".git/**", ".tmp/**", "tokens/**", "**/*.key", "**/*.pem"],
+      "include": [
+        "**/*.md",
+        "**/*.yaml",
+        "**/*.yml",
+        "**/*.sh",
+        "Makefile",
+        "versions.env"
+      ],
+      "exclude": [
+        ".git/**",
+        ".tmp/**",
+        "tokens/**",
+        "**/*.key",
+        "**/*.pem"
+      ],
       "autoUpdate": true
-    }
+    },
+    "file://~/.kiro/notes/drawio-mcp.md"
   ],
   "welcomeMessage": "testing-kgateway agent ready. Next up: see docs/PLAN.md.",
   "useLegacyMcpJson": true
