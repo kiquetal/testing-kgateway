@@ -1,0 +1,37 @@
+# One PathPrefix rule covers every path the API serves under /v1/mobile/invoices.
+# The more specific prefix /v1/mobile/invoices/reports wins (longest prefix) and goes to another
+# backend, with the prefix rewritten because that backend does not know the public path.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: invoices
+  namespace: demo-sidecar
+spec:
+  parentRefs:
+    - name: http
+      namespace: kgateway-system
+  hostnames:
+    - api.example.com
+  rules:
+    - name: invoices
+      matches:
+        - path:
+            type: PathPrefix
+            value: /v1/mobile/invoices
+      backendRefs:
+        - name: invoices-api
+          port: 8000
+    - name: invoices-reports
+      matches:
+        - path:
+            type: PathPrefix
+            value: /v1/mobile/invoices/reports
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /anything/reports
+      backendRefs:
+        - name: httpbin
+          port: 8000
