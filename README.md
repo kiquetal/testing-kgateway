@@ -20,6 +20,8 @@ Working on minikube `kgw` (checked with `make verify-install` and `scripts/get-t
 
 Not built yet: the ambient path, JWT validation at the gateway, ext_authz, the custom 401 and the access log. The migration and ext_authz docs are designs from the official docs, not tested. See [docs/PLAN.md](docs/PLAN.md) for the task list.
 
+Day 2 scaling notes (design, not tested): [docs/day2-scaling.md](docs/day2-scaling.md)
+
 ## Pinned versions
 
 See [versions.env](versions.env). Install uses Helm for Istio and kgateway (no dependency on a local `istioctl`).
