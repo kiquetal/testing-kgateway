@@ -27,7 +27,7 @@ Layout: README.md, versions.env, Makefile, docs/{PLAN,architecture,sidecar,ambie
 2. **Cluster**: minikube, Gateway API CRDs, Istio (ambient profile, per-namespace sidecar injection), kgateway via Helm. `make up`, `make verify-install`.
 3. **Sidecar path**: `demo-sidecar`, echo backend, Gateway, HTTPRoute. 200 without JWT, mTLS confirmed. docs/sidecar.md.
 4. **Ambient path**: `demo-ambient`, same backend, waypoint, Gateway, HTTPRoute. No sidecar, ztunnel in path. docs/ambient.md with comparison table.
-5. **JWT**: jwks-server (issuers A, B), gen-jwt.sh (valid, expired, bad signature). Routes `/api/a`, `/api/b`, `/api/any`, public `/health`. `make test-jwt` matrix on both namespaces.
+5. **JWT**: jwks-server (issuers A, B), gen-jwt.sh (valid, expired, bad signature). Routes `/api/a`, `/api/b`, `/api/any`, public `/health`. Set `forwardToken: true` so the sidecar ext_authz check (task 9) still receives `Authorization`. This replaces the JWT validation done in KrakenD. `make test-jwt` matrix on both namespaces.
 6. **Custom 401**: JSON body, content-type, `x-auth-error` header. tests/test-401.sh.
 7. **Istio JWT validation in the mesh (phase 2, deferred; not in the first phase)**: `RequestAuthentication` plus claim-based `AuthorizationPolicy` rules on backend (sidecar) and waypoint (ambient). These are separate from the `CUSTOM` ext_authz policy of task 9. Direct-to-backend bypass rejected; claim-based rule enforced. docs/jwt.md.
 8. **Docs and wrap-up**: README, architecture diagrams (flows, sidecar vs ambient, JWT/401 sequence), testing.md, troubleshooting. `make test-all` from clean `make up`.
