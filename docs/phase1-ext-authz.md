@@ -37,16 +37,22 @@ Source: [diagrams/phase1-ext-authz.drawio](diagrams/phase1-ext-authz.drawio). Re
 
 Source: [diagrams/phase1-case3-ambient-edge-sidecar-workloads.drawio](diagrams/phase1-case3-ambient-edge-sidecar-workloads.drawio).
 
-This is the smallest change for the current setup. KrakenD and its edge routing go away, and everything inside the mesh stays.
+This is the smallest change for the current setup. All apps run in one namespace, `prod`, with sidecar injection. Today the path is LB → Istio ingress gateway (`Gateway` + `VirtualService`) → KrakenD (in `prod`, with a sidecar) → services (in `prod`, with sidecars). The `CUSTOM` check runs at each service's sidecar. The ext-authz service also runs in `prod`.
 
-- **Removed:** KrakenD, and the Istio edge `Gateway` + `VirtualService` that sat behind it. The "before" path is assumed from your description, so please confirm it.
-- **Added:** kgateway with an `HTTPRoute`. The `kgateway-system` namespace is labeled `istio.io/dataplane-mode=ambient`, so the node's ztunnel secures the hop to the mesh.
+- **Removed:**
+  - KrakenD.
+  - The Istio ingress gateway with its `Gateway` and `VirtualService`. These stay until cutover, so both edges can run in parallel.
+- **Added:**
+  - kgateway in `kgateway-system`, with that namespace labeled `istio.io/dataplane-mode=ambient`.
+  - One listener with `allowedRoutes.namespaces.from: Selector`, matching `prod`. The default `Same` would reject routes from `prod`.
+  - `HTTPRoute`s in `prod`, with `parentRefs` pointing to the Gateway in `kgateway-system`. A route in the same namespace as its Service needs no `ReferenceGrant`.
 - **Unchanged:**
-  - the sidecars
+  - the `prod` sidecars
   - the `CUSTOM` `AuthorizationPolicy` with `selector.matchLabels`
   - `extensionProviders`
-  - the authz service
-- **Waypoint:** none, because the sidecar still runs the L7 ext_authz check.
+  - the ext-authz service
+- **Waypoint:** none, because the sidecars still run the L7 check.
+- **Check:** the caller that the service sidecar sees changes from the KrakenD service account to the kgateway proxy's service account. Update any `source.principals` rules, and any logic in the authz service that checks the caller.
 
 Why the hop works (Istio OSS, ambient data plane): when the destination has Istio proxy capabilities, such as a sidecar, ztunnel upgrades the request to an HBONE tunnel. If a namespace has both labels, the sidecar takes precedence over ztunnel (Istio OSS, enable ambient mode).
 
@@ -54,7 +60,10 @@ Keep these in mind:
 
 - Do not leave a `VirtualService` and an `HTTPRoute` on the same workload. Istio OSS documents that combination as undefined behavior.
 - The alternative for the gateway hop is the kgateway sidecar integration (`KGW_ENABLE_ISTIO_AUTO_MTLS=true`). The lab compares both options.
-- Verify in lab: the HBONE hop from the gateway's ztunnel to the sidecar pod, and that the `CUSTOM` check still runs (allow 200, deny 403).
+- Verify in lab:
+  - the HBONE hop from the gateway's ztunnel to the sidecar pod
+  - that the `CUSTOM` check still runs (allow 200, deny 403)
+  - the caller principal the sidecar reports for kgateway
 
 ## When a waypoint is needed
 
@@ -102,5 +111,8 @@ Not yet verified in the cluster: the `targetRefs` form for a `CUSTOM` policy on 
 - Istio, ambient data plane: ztunnel upgrades traffic to a destination with a sidecar to HBONE (istio.io/latest/docs/ambient/architecture/data-plane/).
 - Istio, enable ambient mode: the sidecar takes precedence over ztunnel on pods that have both (istio.io/latest/docs/ambient/migrate/enable-ambient-mode/).
 - Istio, migrate policies: `VirtualService` with waypoints is Alpha, and mixing it with `HTTPRoute` on one workload is undefined (istio.io/latest/docs/ambient/migrate/migrate-policies/).
+
+- Gateway API concepts: `allowedRoutes.namespaces.from` defaults to `Same` (gateway-api.sigs.k8s.io/docs/concepts/).
+- kgateway sample app: an `HTTPRoute` in the Service's namespace needs no `ReferenceGrant` (kgateway.dev/docs/envoy/latest/install/sample-app/).
 
 Only OSS docs are used (istio.io, kgateway.dev). Solo Enterprise docs from the docs MCP are not used as a source.
