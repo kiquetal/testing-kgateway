@@ -1,0 +1,84 @@
+# Single-replica Keycloak in dev mode (embedded database, data lost on restart).
+# Based on the keycloak.org Kubernetes quickstart. Lab only, not a production setup.
+# The image tag is set by scripts/install-keycloak.sh from KEYCLOAK_VERSION in versions.env.
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: keycloak
+  labels:
+    app: keycloak
+spec:
+  selector:
+    app: keycloak
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: keycloak
+  labels:
+    app: keycloak
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:KEYCLOAK_VERSION
+          args: ["start-dev", "--import-realm"]
+          env:
+            # Fixed full URL so the token "iss" is the same however the token was requested.
+            - name: KC_HOSTNAME
+              value: "http://keycloak.keycloak.svc.cluster.local:8080"
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+          envFrom:
+            # KC_BOOTSTRAP_ADMIN_USERNAME/PASSWORD and the client secrets used by the realm files.
+            - secretRef:
+                name: keycloak-secrets
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 2
+            failureThreshold: 150
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: management
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: realms
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+      volumes:
+        - name: realms
+          configMap:
+            name: keycloak-realms
