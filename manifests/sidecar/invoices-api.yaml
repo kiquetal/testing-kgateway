@@ -1,0 +1,46 @@
+# Example API that serves all its paths under /v1/mobile/invoices (go-httpbin with -prefix).
+# It stands in for a real API whose routes all live below one base path.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: invoices-api
+  namespace: demo-sidecar
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: invoices-api
+  namespace: demo-sidecar
+  labels:
+    app: invoices-api
+spec:
+  selector:
+    app: invoices-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoices-api
+  namespace: demo-sidecar
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: invoices-api
+  template:
+    metadata:
+      labels:
+        app: invoices-api
+    spec:
+      serviceAccountName: invoices-api
+      containers:
+        - name: invoices-api
+          image: docker.io/mccutchen/go-httpbin:2.26.0
+          command: ["go-httpbin"]
+          args: ["-port", "8080", "-prefix", "/v1/mobile/invoices"]
+          ports:
+            - containerPort: 8080
