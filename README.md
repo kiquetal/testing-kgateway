@@ -10,7 +10,14 @@ What is tested:
 - Istio `RequestAuthentication` and claim-based rules inside the mesh (phase 2, not in the first phase)
 - Migration from KrakenD to kgateway, keeping the existing Istio HTTP ext_authz, enforced by an `AuthorizationPolicy` with `action: CUSTOM` on selected services (phase 1). See [docs/krakend-migration.md](docs/krakend-migration.md)
 
-Status: work in progress. See [docs/PLAN.md](docs/PLAN.md) for the plan and task list.
+## Status (2026-12-23)
+
+Working on minikube `kgw` (checked with `make verify-install` and `scripts/get-token.sh`):
+
+- Gateway API CRDs v1.7.0, Istio 1.32.2 (istiod, istio-cni, ztunnel), kgateway v2.5.3 controller
+- Keycloak 26.8.4 with realms `issuer-a` and `issuer-b`. Tokens are issued and the JWKS is reachable in the cluster.
+
+Not built yet: the kgateway `Gateway` and routes, the demo apps, JWT validation at the gateway, ext_authz, the custom 401 and the access log. The migration and ext_authz docs are designs from the official docs, not tested. See [docs/PLAN.md](docs/PLAN.md) for the task list.
 
 ## Pinned versions
 
