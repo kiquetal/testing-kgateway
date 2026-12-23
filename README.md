@@ -16,8 +16,9 @@ Working on minikube `kgw` (checked with `make verify-install` and `scripts/get-t
 
 - Gateway API CRDs v1.7.0, Istio 1.32.2 (istiod, istio-cni, ztunnel), kgateway v2.5.3 controller
 - Keycloak 26.8.4 with realms `issuer-a` and `issuer-b`. Tokens are issued and the JWKS is reachable in the cluster.
+- Sidecar path ([docs/sidecar.md](docs/sidecar.md)): kgateway `Gateway` → `HTTPRoute` → httpbin in `demo-sidecar` returns 200 under STRICT mTLS. The gateway namespace is labeled ambient, and the sidecar sees the caller as `spiffe://cluster.local/ns/kgateway-system/sa/http`. Run `make deploy-sidecar` and `make test-sidecar`.
 
-Not built yet: the kgateway `Gateway` and routes, the demo apps, JWT validation at the gateway, ext_authz, the custom 401 and the access log. The migration and ext_authz docs are designs from the official docs, not tested. See [docs/PLAN.md](docs/PLAN.md) for the task list.
+Not built yet: the ambient path, JWT validation at the gateway, ext_authz, the custom 401 and the access log. The migration and ext_authz docs are designs from the official docs, not tested. See [docs/PLAN.md](docs/PLAN.md) for the task list.
 
 ## Pinned versions
 
