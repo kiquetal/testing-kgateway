@@ -8,12 +8,14 @@ Show kgateway as the API gateway layer (Kubernetes Gateway API) in front of an I
 - Latest stable kgateway, Istio and Gateway API, pinned in `versions.env`. CRD field names verified against official docs/`kubectl explain`.
 - kgateway is a standalone edge gateway (own Envoy). Istio handles east-west: sidecar in `demo-sidecar`, ambient (ztunnel + waypoint) in `demo-ambient`. Same backend in both.
 - Gateway-level JWT with two issuers (in-cluster jwks-server, generated keys), per-route provider selection, custom 401 body/content-type/headers. Istio RequestAuthentication/AuthorizationPolicy as second layer.
+- Migration case: a KrakenD edge gateway is replaced by kgateway. The existing Istio ext_authz layer (HTTP provider, `AuthorizationPolicy` `CUSTOM` selected by label) is kept unchanged.
 - Contents: README, docs/ (mermaid), manifests/{common,sidecar,ambient}, scripts/, tests/ (curl), Makefile. No CI.
 
 ## Background
 - JWT: `GatewayExtension` (spec.jwt.providers: issuer + JWKS) referenced by a `TrafficPolicy` (attachable to Gateway, HTTPRoute or rule).
 - Custom 401: the JWT 401 is an Envoy local reply, so it is customized with a `ListenerPolicy` `localReplies` (defaultBodyFormat / mappers), per kgateway "Local replies" docs.
 - Istio integration docs exist for sidecar and ambient ingress.
+- ext_authz: Istio `meshConfig.extensionProviders` entry of type `envoyExtAuthzHttp`, used by an `AuthorizationPolicy` with `action: CUSTOM`. Sidecar mode selects workloads with `selector.matchLabels`. Ambient mode needs the policy attached to the waypoint with `targetRefs`, because ztunnel is L4 only. Field names to be verified against istio.io docs before writing manifests.
 
 ## Architecture
 Client + JWT -> kgateway Envoy (Gateway/HTTPRoute, GatewayExtension + TrafficPolicy) -> (a) mTLS via sidecar to `demo-sidecar` app, or (b) ztunnel -> waypoint -> `demo-ambient` app. jwks-server serves issuers A and B.
@@ -29,3 +31,4 @@ Layout: README.md, versions.env, Makefile, docs/{PLAN,architecture,sidecar,ambie
 6. **Custom 401**: JSON body, content-type, `x-auth-error` header. tests/test-401.sh.
 7. **Istio second layer**: RequestAuthentication + AuthorizationPolicy on backend (sidecar) and waypoint (ambient). Direct-to-backend bypass rejected; claim-based rule enforced. docs/jwt.md.
 8. **Docs and wrap-up**: README, architecture diagrams (flows, sidecar vs ambient, JWT/401 sequence), testing.md, troubleshooting. `make test-all` from clean `make up`.
+9. **ext_authz (KrakenD migration)**: small HTTP authz service in `manifests/common`, registered as `envoyExtAuthzHttp` in `meshConfig.extensionProviders` (Helm values). `CUSTOM` AuthorizationPolicy selected by label on `demo-sidecar` (`selector`) and attached to the waypoint on `demo-ambient` (`targetRefs`). Labeled service is checked, unlabeled service is not. kgateway forwards the headers listed in `includeRequestHeadersInCheck`. tests/test-extauthz.sh (allow 200, deny 403, no-check) on both namespaces. docs/krakend-migration.md.
