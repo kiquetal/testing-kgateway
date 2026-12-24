@@ -1,5 +1,7 @@
 # JWT at the gateway (task 5)
 
+> The manifests, scripts and tests named on this page are in the lab's private repo. This page documents the setup and the results.
+
 Status: parts 1 and 2 done and tested (`make deploy-jwt`, `make test-jwt`), including token expiry.
 
 ## Part 1: providers (2026-12-23)

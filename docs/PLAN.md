@@ -9,7 +9,7 @@ Show kgateway as the API gateway layer (Kubernetes Gateway API) in front of an I
 - kgateway is a standalone edge gateway (own Envoy). Istio handles east-west: sidecar in `demo-sidecar`, ambient (ztunnel + waypoint) in `demo-ambient`. Same backend in both.
 - Gateway-level JWT with two issuers (in-cluster Keycloak, realms `issuer-a` and `issuer-b`), per-route provider selection, custom 401 body/content-type/headers. Istio `RequestAuthentication` (JWT validation inside the mesh) is deferred to phase 2 (task 7). The `AuthorizationPolicy` with `action: CUSTOM` that enforces ext_authz on selected services is not a second layer. It is the current mechanism and is in phase 1 (task 9).
 - Migration case: an existing API gateway at the edge is replaced by kgateway. The existing Istio ext_authz layer (HTTP provider, `AuthorizationPolicy` `CUSTOM` selected by label) is kept unchanged.
-- Contents: README, docs/ (mermaid), manifests/{common,sidecar,ambient}, scripts/, tests/ (curl), Makefile. No CI.
+- Contents: public repo has README, docs/ and diagrams. Runnable files (manifests/{common,sidecar,ambient}, scripts/, tests/ (curl), Makefile, versions.env) live only in the private playbook repo. No CI.
 
 ## Background
 - JWT: `GatewayExtension` (spec.jwt.providers: issuer + JWKS) referenced by a `TrafficPolicy` (attachable to Gateway, HTTPRoute or rule).

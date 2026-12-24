@@ -1,5 +1,7 @@
 # Path routing: everything under `/v1/mobile/invoices`
 
+> The manifests, scripts and tests named on this page are in the lab's private repo. This page documents the setup and the results.
+
 One `PathPrefix` rule works as a wildcard for every path under one base path. There is no rewrite, so the backend receives the path exactly as the client sent it. Tested on minikube `kgw`, 2026-12-23 (`make test-paths`).
 
 ## Route

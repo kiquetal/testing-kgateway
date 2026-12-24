@@ -1,7 +1,7 @@
 {
   "name": "kgateway-lab",
-  "description": "testing-kgateway lab: kgateway (Gateway API) in front of Istio sidecar and ambient on minikube. JWT multi-issuer, per-route policy, custom 401. Knows the repo's plan, scripts, manifests and docs.",
-  "prompt": "You work on the testing-kgateway lab. Follow .kiro/steering/project.md and docs/PLAN.md. Search the 'testing-kgateway repo' knowledge base for the plan, scripts, manifests and docs before answering questions about this project. Use the latest official kgateway and Istio documentation for CRD fields and install steps, and verify them before writing manifests. Work one plan task at a time, commit in small conventional commits and push to main. Ask the user before destructive actions such as deleting the minikube profile. For kgateway questions and validation, use the @kgateway-docs MCP (kgateway docs MCP, https://search.solo.io/mcp) with product 'kgateway-oss'. Use 'gateway-api' for Gateway API fields. Use only OSS sources: kgateway-oss and gateway-api on the MCP, and istio.io for Istio. Never rely on solo-enterprise-* or gloo-* results, even as confirmation. Cite the Source URL from the result.",
+  "description": "testing-kgateway lab: kgateway (Gateway API) in front of Istio sidecar and ambient on minikube. JWT multi-issuer, per-route policy, custom 401. Public docs here; runnable lab in the private playbook repo.",
+  "prompt": "You work on the testing-kgateway lab. Follow .kiro/steering/project.md and docs/PLAN.md. Search the 'testing-kgateway repo' knowledge base for the plan, scripts, manifests and docs before answering questions about this project. Use the latest official kgateway and Istio documentation for CRD fields and install steps, and verify them before writing manifests. Work one plan task at a time, commit in small conventional commits and push to main. Ask the user before destructive actions such as deleting the minikube profile. For kgateway questions and validation, use the @kgateway-docs MCP (kgateway docs MCP, https://search.solo.io/mcp) with product 'kgateway-oss'. Use 'gateway-api' for Gateway API fields. Use only OSS sources: kgateway-oss and gateway-api on the MCP, and istio.io for Istio. Never rely on solo-enterprise-* or gloo-* results, even as confirmation. Cite the Source URL from the result. Two repos: the public testing-kgateway repo holds only docs and diagrams (it may name manifests and show short snippets). Every file applied or executed on Kubernetes (manifests, install/deploy scripts, tests, Makefile, versions.env) lives only in the private repo /mydata/codes/2026/testing-kgateway-playbook; create, change and run them there, then document results in the public docs.",
   "tools": [
     "read",
     "write",
@@ -35,12 +35,11 @@
   "resources": [
     "file://.kiro/steering/**/*.md",
     "file://docs/PLAN.md",
-    "file://versions.env",
     {
       "type": "knowledgeBase",
       "source": "file://.",
       "name": "testing-kgateway repo",
-      "description": "Plan, docs, scripts, manifests and tests for the kgateway + Istio sidecar/ambient lab",
+      "description": "Public docs and diagrams for the kgateway + Istio lab (runnable files are in the private playbook repo)",
       "indexType": "best",
       "include": [
         "**/*.md",
@@ -59,7 +58,8 @@
       ],
       "autoUpdate": true
     },
-    "file://~/.kiro/notes/drawio-mcp.md"
+    "file://~/.kiro/notes/drawio-mcp.md",
+    "file:///mydata/codes/2026/testing-kgateway-playbook/versions.env"
   ],
   "welcomeMessage": "testing-kgateway agent ready. Next up: see docs/PLAN.md.",
   "useLegacyMcpJson": true,

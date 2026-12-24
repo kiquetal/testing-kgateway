@@ -13,16 +13,9 @@ Hands-on lab: **kgateway** (Kubernetes Gateway API) as the edge gateway in front
 
 Diagrams: [docs/architecture.md](docs/architecture.md). Flags and labels, and why: [docs/flags-and-labels.md](docs/flags-and-labels.md). Plan and next tasks: [docs/PLAN.md](docs/PLAN.md). Not built yet: ext_authz in the lab, the ambient path with a waypoint, and the 401 access log.
 
-## Run it
+## How it was run
 
-```sh
-make check-tools
-make up              # minikube, Gateway API CRDs, Istio (ambient profile), kgateway
-make keycloak        # JWT issuer: realms issuer-a and issuer-b
-make deploy-sidecar  # Gateway, demo-sidecar, httpbin, invoices-api, routes, STRICT mTLS
-make deploy-jwt      # JWT providers, policy on the invoices route, custom 401
-make test-sidecar test-paths test-jwt
-```
+Each result was produced on minikube with the lab's manifests, scripts and `make` targets (`make up`, `make keycloak`, `make deploy-sidecar`, `make deploy-jwt`, `make test-sidecar test-paths test-jwt`). Those runnable files are kept in a private repo. This repo has the results, diagrams and design notes. File names in the docs, such as `manifests/common/local-replies.yaml`, refer to that private repo.
 
 ## Stack
 

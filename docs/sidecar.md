@@ -1,5 +1,7 @@
 # Sidecar path (task 3)
 
+> The manifests, scripts and tests named on this page are in the lab's private repo. This page documents the setup and the results.
+
 kgateway in `kgateway-system` routes to httpbin in `demo-sidecar`. `demo-sidecar` stands in for `apps`: sidecar injection, STRICT mTLS.
 
 ```sh
