@@ -153,4 +153,4 @@ Notes:
 | Case | Why |
 |---|---|
 | Wrong audience | needs a client without the `kgw-lab` audience mapper |
-| Gateway-wide policy (`targetRefs` kind `Gateway`) | next step, matches the KrakenD "JWT on every route" setup |
+| Gateway-wide policy (`targetRefs` kind `Gateway`) | next step, for JWT on every route |

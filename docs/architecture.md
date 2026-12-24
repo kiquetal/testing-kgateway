@@ -2,11 +2,11 @@
 
 Diagrams for the lab. Sources are the `.drawio` files next to each PNG (`scripts/export-drawio.sh` re-exports them).
 
-## Istio ingress + KrakenD vs kgateway
+## Istio ingress + API gateway vs kgateway
 
 ![Istio ingress gateway vs kgateway](diagrams/kgateway-vs-istio-ingress.png)
 
-The Istio ingress gateway, the Istio `Gateway` and `VirtualService`, and KrakenD are replaced by kgateway with a Gateway API `Gateway` and `HTTPRoute`. Sidecars and the `CUSTOM` ext_authz policy stay as they are.
+The Istio ingress gateway, the Istio `Gateway` and `VirtualService`, and the separate API gateway are replaced by kgateway with a Gateway API `Gateway` and `HTTPRoute`. Sidecars and the `CUSTOM` ext_authz policy stay as they are.
 
 ## kgateway in ambient mode in front of sidecar workloads
 

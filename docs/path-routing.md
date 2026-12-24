@@ -83,8 +83,8 @@ All four forms match the route, and kgateway forwards the path exactly as sent, 
 | Path to the backend | unchanged unless a `URLRewrite` filter is set (none here) |
 | No rule matches | 404 from the gateway |
 
-## Compared with KrakenD
+## Exposing only some paths
 
-KrakenD lists each endpoint (`url_pattern`). Here, one `PathPrefix` rule covers the whole API, and the backend keeps its own routing. If only some paths should be public, as with a KrakenD endpoint list, use `Exact` or narrower `PathPrefix` rules and no catch-all.
+If only some paths should be public, use `Exact` or narrower `PathPrefix` rules and no catch-all.
 
 Sources: gateway-api.sigs.k8s.io/reference/api-spec (PathMatchType, HTTPRouteRule), `kubectl explain httproute.spec.rules.matches`.

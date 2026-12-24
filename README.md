@@ -1,6 +1,6 @@
 # testing-kgateway
 
-Hands-on lab: **kgateway** (Kubernetes Gateway API) as the edge gateway in front of an **Istio** mesh, replacing an Istio ingress gateway + KrakenD setup without changing the mesh's ext_authz layer. Everything runs on minikube, with versions pinned in [versions.env](versions.env).
+Hands-on lab: **kgateway** (Kubernetes Gateway API) as the edge gateway in front of an **Istio** mesh, replacing an Istio ingress gateway plus a separate API gateway without changing the mesh's ext_authz layer. Everything runs on minikube, with versions pinned in [versions.env](versions.env).
 
 ## What is tested
 
@@ -11,7 +11,7 @@ Hands-on lab: **kgateway** (Kubernetes Gateway API) as the edge gateway in front
 | JWT at the gateway, two IdPs | Keycloak realms `issuer-a` and `issuer-b`: either token gets 200. A missing, garbage, tampered, unknown-issuer or expired token gets 401. The token is forwarded for ext_authz. | [docs/jwt-gateway.md](docs/jwt-gateway.md) |
 | Custom 401 | gateway 401s return JSON with `x-auth-error: jwt`. Backend 401s are left unchanged. | [docs/jwt-gateway.md](docs/jwt-gateway.md) |
 
-Diagrams: [docs/architecture.md](docs/architecture.md). Plan and next tasks: [docs/PLAN.md](docs/PLAN.md). Not built yet: ext_authz in the lab, the ambient path with a waypoint, and the 401 access log.
+Diagrams: [docs/architecture.md](docs/architecture.md). Flags and labels, and why: [docs/flags-and-labels.md](docs/flags-and-labels.md). Plan and next tasks: [docs/PLAN.md](docs/PLAN.md). Not built yet: ext_authz in the lab, the ambient path with a waypoint, and the 401 access log.
 
 ## Run it
 
