@@ -45,4 +45,18 @@ check "httpbin (no policy): no token"         sidecar.example.com /headers -    
 curl -s -o "$out" "http://localhost:$port/v1/mobile/invoices/headers" -H 'host: api.example.com' -H "Authorization: Bearer $tok_a"
 fwd=$(jq -r '.headers.Authorization[0] // ""' "$out")
 if [ "$fwd" = "Bearer $tok_a" ]; then echo "ok   backend received the original Authorization header (forwardToken)"; else echo "FAIL backend did not receive Authorization"; fail=1; fi
+
+# custom 401 (ListenerPolicy local-replies): JSON body, content-type, x-auth-error header
+hdr=$(mktemp)
+curl -s -D "$hdr" -o "$out" "http://localhost:$port/v1/mobile/invoices/get" -H 'host: api.example.com'
+if grep -qi '^content-type: application/json' "$hdr" && grep -qi '^x-auth-error: jwt' "$hdr" \
+   && [ "$(jq -r '.error + "|" + .message + "|" + (.status|tostring)' "$out")" = "unauthorized|Jwt is missing|401" ]; then
+  echo "ok   gateway 401 has the custom JSON body: $(cat "$out")"
+else echo "FAIL custom 401 body: $(cat "$out")"; fail=1; fi
+# a 401 from the backend must stay as the backend sent it (mappers only change local replies)
+curl -s -D "$hdr" -o "$out" "http://localhost:$port/status/401" -H 'host: sidecar.example.com'
+if grep -q '^HTTP/1.1 401' "$hdr" && ! grep -qi '^x-auth-error' "$hdr" && grep -qi '^x-envoy-upstream-service-time' "$hdr"; then
+  echo "ok   backend 401 (httpbin /status/401) is unchanged"
+else echo "FAIL backend 401 was modified"; fail=1; fi
+rm -f "$hdr"
 exit $fail
