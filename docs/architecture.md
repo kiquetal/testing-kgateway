@@ -1,0 +1,27 @@
+# Architecture
+
+Diagrams for the lab. Sources are the `.drawio` files next to each PNG (`scripts/export-drawio.sh` re-exports them).
+
+## Istio ingress + KrakenD vs kgateway
+
+![Istio ingress gateway vs kgateway](diagrams/kgateway-vs-istio-ingress.png)
+
+The Istio ingress gateway, the Istio `Gateway` and `VirtualService`, and KrakenD are replaced by kgateway with a Gateway API `Gateway` and `HTTPRoute`. Sidecars and the `CUSTOM` ext_authz policy stay as they are.
+
+## kgateway in ambient mode in front of sidecar workloads
+
+![Case 3](diagrams/phase1-case3-ambient-edge-sidecar-workloads.png)
+
+The gateway namespace joins the ambient mesh, so ztunnel carries its traffic to the sidecar pods over HBONE mTLS. Tested in [sidecar.md](sidecar.md).
+
+## ext_authz: sidecar vs ambient
+
+![ext_authz sidecar vs ambient](diagrams/phase1-ext-authz.png)
+
+With sidecars, the app pod's sidecar runs the check. In ambient mode, the waypoint runs it. The ambient path is not built in the lab yet.
+
+## JWKS from an external IdP over TLS
+
+![External IdP TLS](diagrams/jwt-external-idp-tls.png)
+
+An external IdP needs a `Backend` and a `BackendConfigPolicy` with one trust source. The lab uses an in-cluster Keycloak over HTTP, so this is not tested here.
