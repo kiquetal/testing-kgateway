@@ -20,7 +20,9 @@ Working on minikube `kgw` (checked with `make verify-install` and `scripts/get-t
 
 - JWT at the gateway ([docs/jwt-gateway.md](docs/jwt-gateway.md)): two providers (Keycloak `issuer-a`, `issuer-b`) on the invoices route. Either token gets a 200. A missing, garbage, tampered or unknown-issuer token gets a 401, and the token is forwarded to the backend. Run `make deploy-jwt` and `make test-jwt`.
 
-Not built yet: the ambient path, the gateway-wide JWT policy, ext_authz, the custom 401 and the access log. The migration and ext_authz docs are designs from the official docs, not tested. See [docs/PLAN.md](docs/PLAN.md) for the task list.
+- Custom 401: gateway 401s return a JSON body with an `x-auth-error: jwt` header. A backend 401 is left unchanged.
+
+Not built yet: the ambient path, the gateway-wide JWT policy, ext_authz and the 401 access log. The migration and ext_authz docs are designs from the official docs, not tested. See [docs/PLAN.md](docs/PLAN.md) for the task list.
 
 Path routing under one base path (tested): [docs/path-routing.md](docs/path-routing.md)
 

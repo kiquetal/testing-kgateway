@@ -86,7 +86,7 @@ Status: `Accepted=True` (Policy accepted), `Attached=True` (Attached to all targ
 | httpbin (no policy), no token | 200 | |
 | backend receives `Authorization` | yes, the original token (`forwardToken: true`) | |
 
-The 401 bodies are Envoy's default local replies. Task 6 replaces them with a custom JSON body.
+The 401 bodies were Envoy's default local replies. They now use a custom JSON body (see below).
 
 ### Token expiry (tested by hand, 2026-12-23)
 
@@ -99,19 +99,54 @@ Keycloak tokens live 300s (`accessTokenLifespan` in `manifests/keycloak/realms/*
 
 Not in `make test-jwt`, because it needs a 6-minute wait.
 
-### Example 401 (no token)
+### Custom 401 JSON body (task 6, part 1)
+
+A `ListenerPolicy` on the Gateway (`manifests/common/local-replies.yaml`) maps every 401 that kgateway generates to a JSON body and adds the header `x-auth-error: jwt`. `%LOCAL_REPLY_BODY%` keeps Envoy's reason, so clients and logs can still tell the failures apart.
+
+```yaml
+localReplies:
+  mappers:
+    - filter: { statusCodeFilter: { op: EQ, value: 401 } }
+      headers:
+        set: [{ name: x-auth-error, value: jwt }]
+      bodyFormatOverride:
+        json:
+          error: unauthorized
+          message: "%LOCAL_REPLY_BODY%"
+          status: "%RESPONSE_CODE%"
+          path: "%REQ(:PATH)%"
+          request_id: "%REQ(X-REQUEST-ID)%"
+```
+
+Before and after, request without a token:
 
 ```
-HTTP/1.1 401 Unauthorized
-www-authenticate: Bearer realm="http://api.example.com/v1/mobile/invoices/get"
-content-length: 14
-content-type: text/plain
-server: envoy
-
+# before                                   # after
+HTTP/1.1 401 Unauthorized                  HTTP/1.1 401 Unauthorized
+www-authenticate: Bearer realm="..."       www-authenticate: Bearer realm="..."
+content-type: text/plain                   x-auth-error: jwt
+                                           content-type: application/json
 Jwt is missing
+                                           {"error":"unauthorized","message":"Jwt is missing",
+                                            "path":"/v1/mobile/invoices/get",
+                                            "request_id":"124e00ab-...","status":401}
 ```
 
-No `x-envoy-upstream-service-time` header, so the backend was not called. Task 6 replaces this text body with a custom JSON body.
+| Case | Result |
+|---|---|
+| no token | 401 JSON, `message: Jwt is missing` |
+| tampered token | 401 JSON, `message: Jwt verification fails` |
+| garbage / unknown issuer | 401 JSON with the matching Envoy reason |
+| valid token | 200 from the backend, unchanged |
+| backend 401 (`httpbin /status/401`) | unchanged: backend headers, no `x-auth-error`, has `x-envoy-upstream-service-time` |
+| gateway 404 (no route) | unchanged, because the mapper matches only 401 |
+
+So the mapper changes only replies that kgateway generates. A 401 from an app keeps its own format, and `x-auth-error` marks a gateway 401.
+
+Notes:
+- `bodyFormatOverride.contentType` is documented in the CRD as not taking effect yet ("due to a bug in Envoy"). JSON format already sends `content-type: application/json`.
+- The policy is gateway-wide (`targetRefs` kind `Gateway`), so it covers 401s on every route.
+- The body copies no specific existing API format. Change the `json` fields to match the response that clients expect today.
 
 ### Not tested yet
 
