@@ -1,9 +1,0 @@
-# Require mTLS for every workload in demo-sidecar (plaintext is rejected by the sidecar).
-apiVersion: security.istio.io/v1
-kind: PeerAuthentication
-metadata:
-  name: default
-  namespace: demo-sidecar
-spec:
-  mtls:
-    mode: STRICT

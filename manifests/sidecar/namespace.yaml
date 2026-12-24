@@ -1,8 +1,0 @@
-# demo-sidecar plays the role of the app namespace: sidecar injection, routes allowed on the kgateway Gateway.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: demo-sidecar
-  labels:
-    istio-injection: enabled
-    kgw-lab/expose: "true"

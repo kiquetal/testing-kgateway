@@ -1,5 +1,0 @@
-# Keycloak runs outside the mesh (no injection or ambient label). It is the lab's JWT issuer.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: keycloak
