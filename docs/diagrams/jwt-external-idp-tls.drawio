@@ -1,0 +1,63 @@
+<mxfile host="drawio-jsapi" modified="2026-12-24T03:22:55.572Z" agent="DrawioJSAPI/1.0.0" version="1.0.0">
+  <diagram id="diagram-1" name="jwt-external-idp-tls">
+  <mxGraphModel dx="1426" dy="798" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="850">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="T" value="JWKS fetch from an external IdP over HTTPS: which trust source to use (BackendConfigPolicy.spec.tls, exactly one)" style="text=1;html=1;fontStyle=1;fontSize=14;align=left;verticalAlign=middle" vertex="1" parent="1">
+        <mxGeometry x="20" y="10" width="1160" height="30" as="geometry" />
+      </mxCell>
+      <mxCell id="ns" value="namespace kgateway-system" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;verticalAlign=top;align=left;spacingLeft=8" vertex="1" parent="1">
+        <mxGeometry x="20" y="50" width="560" height="490" as="geometry" />
+      </mxCell>
+      <mxCell id="ge" value="GatewayExtension jwt providers[].issuer: https://idp.example.com/ jwks.remote.url: https://idp.example.com/.well-known/jwks.json jwks.remote.backendRef:   group gateway.kgateway.dev, kind Backend, name idp" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=8" vertex="1" parent="1">
+        <mxGeometry x="40" y="85" width="330" height="95" as="geometry" />
+      </mxCell>
+      <mxCell id="px" value="gateway proxy (pod http) fetches JWKS, caches 5m (jwks.remote.cacheDuration)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf" vertex="1" parent="1">
+        <mxGeometry x="390" y="95" width="180" height="75" as="geometry" />
+      </mxCell>
+      <mxCell id="be" value="Backend idp type: Static static.hosts: idp.example.com:443" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366" vertex="1" parent="1">
+        <mxGeometry x="40" y="215" width="250" height="70" as="geometry" />
+      </mxCell>
+      <mxCell id="bcp" value="BackendConfigPolicy idp-tls targetRefs: Backend idp tls.sni: idp.example.com tls: one trust source (A, B or C)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366" vertex="1" parent="1">
+        <mxGeometry x="40" y="320" width="250" height="80" as="geometry" />
+      </mxCell>
+      <mxCell id="sec" value="Secret idp-ca (same namespace as the policy) ca.crt: private root CA (C: plus client cert and key)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656" vertex="1" parent="1">
+        <mxGeometry x="40" y="440" width="250" height="75" as="geometry" />
+      </mxCell>
+      <mxCell id="note1" value="If Secret has no ca.crt: TLS is set up but the IdP certificate is NOT verified" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450" vertex="1" parent="1">
+        <mxGeometry x="320" y="440" width="245" height="75" as="geometry" />
+      </mxCell>
+      <mxCell id="note2" value="Neither sni nor verifySubjectAltNames set: any publicly trusted cert is accepted, whatever name it was issued for" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450" vertex="1" parent="1">
+        <mxGeometry x="320" y="320" width="245" height="80" as="geometry" />
+      </mxCell>
+      <mxCell id="idp" value="External IdP https://idp.example.com /.well-known/jwks.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6" vertex="1" parent="1">
+        <mxGeometry x="900" y="225" width="250" height="70" as="geometry" />
+      </mxCell>
+      <mxCell id="tbl" value="&lt;table border=&quot;1&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;width:100%;font-size:12px&quot;&gt;&lt;tr&gt;&lt;th&gt;Case&lt;/th&gt;&lt;th&gt;IdP certificate&lt;/th&gt;&lt;th&gt;BackendConfigPolicy.spec.tls&lt;/th&gt;&lt;th&gt;Extra&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;b&gt;A&lt;/b&gt; public CA&lt;/td&gt;&lt;td&gt;SaaS IdP (e.g. Auth0), public CA&lt;/td&gt;&lt;td&gt;wellKnownCACertificates: System&lt;br&gt;sni: idp.example.com&lt;/td&gt;&lt;td&gt;none&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;b&gt;B&lt;/b&gt; private CA&lt;/td&gt;&lt;td&gt;corporate / self-hosted IdP, own CA&lt;/td&gt;&lt;td&gt;secretRef: idp-ca&lt;br&gt;sni: idp.example.com&lt;br&gt;optional verifySubjectAltNames&lt;/td&gt;&lt;td&gt;Secret with ca.crt, in the policy namespace&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;b&gt;C&lt;/b&gt; mTLS to IdP&lt;/td&gt;&lt;td&gt;IdP also requires a client certificate&lt;/td&gt;&lt;td&gt;secretRef: idp-ca (CA + client cert + key)&lt;br&gt;sni; simpleTLS unset (mTLS is the default when cert and key exist)&lt;/td&gt;&lt;td&gt;client cert issued by the IdP owner&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;do not use&lt;/td&gt;&lt;td&gt;any&lt;/td&gt;&lt;td&gt;insecureSkipVerify: true&lt;/td&gt;&lt;td&gt;skips verification; anyone on the path could serve fake signing keys&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td colspan=&quot;4&quot;&gt;Exactly one trust source: secretRef, files, wellKnownCACertificates or insecureSkipVerify. In-cluster IdP over HTTP (this lab, Keycloak): backendRef to the Service, no Backend, no TLS. Fields checked with kubectl explain and the kgateway API reference; external IdP not tested in the lab.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text=1;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=top" vertex="1" parent="1">
+        <mxGeometry x="20" y="555" width="1160" height="270" as="geometry" />
+      </mxCell>
+      <mxCell id="e1" value="uses" style="endArrow=open;html=1;dashed=1" edge="1" parent="1" source="ge" target="px">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="e2" value="backendRef" style="endArrow=open;html=1;dashed=1" edge="1" parent="1" source="ge" target="be">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="e3" value="targets" style="endArrow=open;html=1;dashed=1" edge="1" parent="1" source="bcp" target="be">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="e4" value="secretRef (B, C)" style="endArrow=open;html=1;dashed=1" edge="1" parent="1" source="bcp" target="sec">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="e5" value="HTTPS :443, SNI idp.example.com" style="endArrow=classic;html=1;strokeWidth=2" edge="1" parent="1" source="px" target="idp">
+        <mxGeometry relative="1" as="geometry">
+          <Array as="points">
+            <mxPoint x="730" y="132" />
+            <mxPoint x="730" y="260" />
+          </Array>
+        </mxGeometry>
+      </mxCell>
+    </root>
+  </mxGraphModel>
+  </diagram>
+</mxfile>
