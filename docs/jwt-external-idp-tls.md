@@ -42,6 +42,25 @@ spec:
             backendRef: { group: gateway.kgateway.dev, kind: Backend, name: idp }
 ```
 
+## Do I need the BackendConfigPolicy?
+
+| IdP | Policy needed? |
+|---|---|
+| External, over HTTPS (Auth0, SaaS, corporate IdP on 443) | **Yes**. It is what turns on TLS to the IdP and sets the trust source |
+| In-cluster, plain HTTP (this lab's Keycloak) | No, there is no TLS |
+
+What the kgateway docs say:
+
+- Backend TLS, "External service": *"Set up a Backend resource that represents your external service. Then, use a BackendTLSPolicy or BackendConfigPolicy to instruct the gateway proxy to originate a TLS connection from the gateway proxy to the external service."*
+- Auth0 setup: the guide creates a `BackendConfigPolicy` (`sni` + `wellKnownCACertificates: System`) for the Auth0 `Backend`.
+- Release notes 2.5.0 (applies from v2.5.3, the version in this lab): a `BackendConfigPolicy` no longer originates TLS without verifying the certificate unless `insecureSkipVerify: true` is set, and with `sni` plus the system CAs the certificate must be valid for the `sni` name.
+
+Also checked with `kubectl explain`: a Static `Backend` has only `hosts` (`host`, `port`) and `appProtocol`, so it has no TLS setting of its own. Port 443 alone does not turn on TLS.
+
+Without the policy, kgateway most likely sends plain HTTP to port 443. The IdP rejects it, the JWKS fetch fails, and every request gets 401, even with valid tokens. This is inferred from the docs above, **not tested in the lab**.
+
+Alternative: the Gateway API `BackendTLSPolicy` can also originate TLS. The kgateway docs suggest it for simple one-way TLS and `BackendConfigPolicy` for more advanced cases. The examples on this page use `BackendConfigPolicy`.
+
 ## Choosing the trust source
 
 `BackendConfigPolicy.spec.tls` takes **exactly one** trust source: `secretRef`, `files`, `wellKnownCACertificates` or `insecureSkipVerify`.
@@ -108,4 +127,4 @@ Same as B, with the client certificate and key added to the Secret. The key name
 
 Why it matters: the JWKS holds the public keys that kgateway trusts. If the TLS check is weak, an attacker who can intercept that connection can supply their own keys and sign tokens kgateway will accept.
 
-Sources: kgateway.dev/docs/envoy/latest/reference/api/ (`TLS`, `BackendConfigPolicy`), kgateway.dev/docs/envoy/latest/security/backend-tls/, kgateway.dev/docs/envoy/latest/security/oauth/auth0/setup/, `kubectl explain backendconfigpolicy.spec.tls`.
+Sources: kgateway.dev/docs/envoy/latest/security/backend-tls/ (External service), kgateway.dev/docs/envoy/latest/reference/release-notes/ (2.5.0, BackendConfigPolicy trust source), kgateway.dev/docs/envoy/latest/reference/api/ (`TLS`, `BackendConfigPolicy`), kgateway.dev/docs/envoy/latest/security/backend-tls/, kgateway.dev/docs/envoy/latest/security/oauth/auth0/setup/, `kubectl explain backendconfigpolicy.spec.tls`.
