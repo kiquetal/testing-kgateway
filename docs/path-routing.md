@@ -63,6 +63,17 @@ Each request carries a unique `rid` query value. "Reached backend" means the req
 
 So a 404 can come from two places. If the path is under the prefix, the backend answers. If it is outside the prefix, kgateway answers and the backend never sees the request.
 
+## Trailing slash (rechecked with JWT on, 2026-12-24)
+
+| Request path | With JWT | Without JWT | Who answered |
+|---|---|---|---|
+| `/v1/mobile/invoices` | 307, `location: /` | 401 | backend (go-httpbin redirects; its `location: /` drops the prefix, an app quirk) |
+| `/v1/mobile/invoices/` | 200 | 401 | backend |
+| `/v1/mobile/invoices/get` | 200 | 401 | backend |
+| `/v1/mobile/invoices/get/` | 404 | 401 | backend (app has no `/get/`, see its log) |
+
+All four forms match the route, and kgateway forwards the path exactly as sent, slash or not. JWT applies to every form, so a trailing slash does not skip the check. How the app treats the slash is up to the app.
+
 ## Matching rules (Gateway API spec)
 
 | Topic | Rule |
