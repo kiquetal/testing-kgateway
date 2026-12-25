@@ -18,3 +18,10 @@ Lab: kgateway (Gateway API edge proxy) in front of an Istio mesh, sidecar (`demo
 - Private repo `testing-kgateway-playbook` (`/mydata/codes/2026/testing-kgateway-playbook`): everything runnable on the cluster (`manifests/`, install/deploy/token `scripts/`, `tests/`, `Makefile`, `versions.env`), plus migration runbooks and environment-specific notes.
 - Create or change manifests, scripts, tests, the Makefile and `versions.env` **only in the playbook repo**, and run `make` from there. Then document the result in the public repo's `docs/`.
 - Keep environment specifics out of the public repo (real hostnames, namespaces, IdP tenants, configs, 401 formats).
+
+## Cluster for this agent
+
+- Use only the minikube profile **`kgw`** (docker driver, kube context `kgw`). It runs Istio (istiod, istio-cni, ztunnel), kgateway, Keycloak and the `demo-sidecar` apps.
+- Before any cluster command, check `kubectl config current-context` is `kgw`. If it is not, stop and ask. Do not switch to or change other profiles (`ambient-demo`, `ambient-lab`, `auth-ext`, `keda`, ...).
+- Pass the profile explicitly to minikube commands (`minikube -p kgw ...`). `MINIKUBE_PROFILE=kgw` is pinned in the playbook's `versions.env`.
+- Never run `make down` or `minikube delete -p kgw` without asking.
