@@ -187,9 +187,29 @@ Notes:
 - `client_ip` is the TCP peer. Behind `kubectl port-forward` it is `127.0.0.1`. Behind a load balancer it is the LB, unless the source IP is preserved.
 - Missing values are JSON `null`, not `"-"`, when the operator is the whole value.
 
+### Default closed, public routes by label
+
+JWT moved from one policy per route to one policy on the Gateway. The developer marks a route public with a label on the `HTTPRoute`.
+
+- `TrafficPolicy jwt-default` (platform, `kgateway-system`) has `targetRefs` on the Gateway `http` and `jwtAuth.extensionRef: jwt`. It turns JWT on for every route.
+- `TrafficPolicy jwt-public-by-label` (platform, one per app namespace) has `targetSelectors` for HTTPRoutes with `kgw-lab/auth: public`, and `jwtAuth.disable: {}`.
+- The developer adds `kgw-lab/auth: public` to the route's `metadata.labels`.
+
+Results (`make test-auth-label`, all other suites still pass):
+
+| Case | Result |
+|---|---|
+| route labeled `public`, no token | 200 |
+| route without the label, no token | 401 |
+| new route, no label, no extra policy | 401 (closed by default) |
+| label added / removed | 200 / 401, about 0.16 s after `kubectl label` (4 routes) |
+| label value `Public` (typo) | 401, stays closed |
+| route public but pod still labeled for ext_authz | 403 `no usable token` from the sidecar |
+
+Public at the edge (route label) and ext_authz (pod label) are separate decisions. The kgateway docs show `jwtAuth.disable` with `targetRefs`. The lab shows it also works through `targetSelectors`. The CRD warns against `targetSelectors` when reconciliation time is critical with many policies, so that needs measuring at real scale.
+
 ### Not tested yet
 
 | Case | Why |
 |---|---|
 | Wrong audience | needs a client without the `kgw-lab` audience mapper |
-| Gateway-wide policy (`targetRefs` kind `Gateway`) | next step, for JWT on every route |
