@@ -29,7 +29,7 @@ Tests: IdP1 token + allow = 200; IdP2 token + allow = 200; no, expired, tampered
 
 ## Tasks
 
-Status (2026-12-28): 1, 2, 3, 5, 6 done. 9 done for `demo-sidecar` (ambient half waits for 4). Open: 4, 7 (phase 2), 8. Next: external Keycloak in Docker over HTTPS as IdP2, next to the in-cluster Keycloak as IdP1.
+Status (2026-12-28): 1, 2, 3, 5, 6 done. 9 done for `demo-sidecar` (ambient half waits for 4). Open: 4, 7 (phase 2), 8, 10. Next: daily ext_authz audit, then external Keycloak in Docker over HTTPS as IdP2, then task 10.
 
 1. **Bootstrap**: rename folder, git init, GitHub repo, README, .gitignore, versions.env, PLAN.md, `make check-tools`.
 2. **Cluster**: minikube, Gateway API CRDs, Istio (ambient profile, per-namespace sidecar injection), kgateway via Helm. `make up`, `make verify-install`.
@@ -40,3 +40,4 @@ Status (2026-12-28): 1, 2, 3, 5, 6 done. 9 done for `demo-sidecar` (ambient half
 7. **Istio JWT validation in the mesh (phase 2, deferred; not in the first phase)**: `RequestAuthentication` plus claim-based `AuthorizationPolicy` rules on backend (sidecar) and waypoint (ambient). These are separate from the `CUSTOM` ext_authz policy of task 9. Direct-to-backend bypass rejected; claim-based rule enforced. docs/jwt.md.
 8. **Docs and wrap-up**: README, architecture diagrams (flows, sidecar vs ambient, JWT/401 sequence), testing.md, troubleshooting. `make test-all` from clean `make up`.
 9. **ext_authz (kept from the mesh)**: small HTTP authz service in `manifests/common`, registered as `envoyExtAuthzHttp` in `meshConfig.extensionProviders` (Helm values). `CUSTOM` AuthorizationPolicy selected by label on `demo-sidecar` (`selector`) and attached to the waypoint on `demo-ambient` (`targetRefs`). Labeled service is checked, unlabeled service is not. kgateway forwards the headers listed in `includeRequestHeadersInCheck`. tests/test-extauthz.sh (allow 200, deny 403, no-check) on both namespaces.
+10. **Pod-to-pod by label (NetworkPolicy)**: Istio `AuthorizationPolicy` cannot select the caller by pod label, so pod-to-pod rules by label use Kubernetes `NetworkPolicy` (`podSelector`). First prove whether the lab CNI enforces NetworkPolicy (temporary deny-all on one pod). If it does not, recreate the cluster with a CNI that does (`--cni=calico`, only after asking). Deploy `pod-a`, `pod-b`, `pod-c` with their own service accounts. Matrix: allowed caller 200, other caller blocked, gateway still 200 with port 15008 allowed (ambient HBONE) and blocked without it. All other suites still pass. tests/test-netpol.sh.
