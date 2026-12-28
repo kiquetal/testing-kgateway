@@ -24,7 +24,7 @@ With sidecars, the app pod's sidecar runs the check. In ambient mode, the waypoi
 
 ![ext_authz tested on demo-sidecar](diagrams/ext-authz-sidecar-tested.png)
 
-The flow as tested in the lab: kgateway validates the JWT and forwards it. The `invoices-api` sidecar then sends a check request to the Go authorizer, which decides from the JWT `azp` claim and the path (200 = allow, any other code = deny). Details in [ext-authz.md](ext-authz.md).
+The flow as tested in the lab: kgateway validates the JWT and forwards it. The `invoices-api` sidecar then sends a check request to the Go authorizer, which decides from the JWT `aud` (per API), then `azp` and the path (200 = allow, any other code = deny). Details in [ext-authz.md](ext-authz.md).
 
 ## JWKS from an external IdP over TLS
 
