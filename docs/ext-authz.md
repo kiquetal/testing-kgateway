@@ -50,6 +50,20 @@ Notes:
 - The service runs in `demo-sidecar`, next to the apps, with its own sidecar. Calls to it use mTLS under the namespace STRICT policy.
 - `forwardToken: true` on the gateway keeps `Authorization` in the request, so the sidecar can pass it in the check.
 
+## Turning the check on or off per workload
+
+The policy selects pods by label, so whoever owns the app's Deployment decides whether it is checked: with `ext-authz: enabled` on the pod template it is checked, and without it the API is public for ext_authz. Tested on `httpbin`:
+
+| Step | Result |
+|---|---|
+| no label | 200, authorizer not called |
+| `kubectl label deploy httpbin ext-authz=enabled` | still 200. That labels the Deployment object, and the policy matches pods. |
+| label on `spec.template.metadata.labels` | pods recreated, 403 `no usable token` (that route has no JWT) |
+| `kubectl apply` of the file without the label | the label stays, because it was not in the last-applied config |
+| JSON patch `op: remove` | back to 200 |
+
+The check is per workload, not per route. If one workload serves public and protected paths, use `rules[].to.operation.paths` or `notPaths` in the policy, or split it.
+
 ## How the image gets into the cluster
 
 There is no registry in the lab. The image is built straight into the minikube node's container runtime, and the Deployment is told never to pull it.
