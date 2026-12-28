@@ -133,7 +133,23 @@ With no audience check at the gateway, the pod label is the only audience check.
 | none | 401 at the gateway (still not anonymous) |
 | `client-c` (audience for another app) | **200**: a token issued for another app gets in |
 
-So every protected API needs the ext_authz pod label. A daily audit that follows each route to its pods is the next step.
+So every protected API needs the ext_authz pod label.
+
+### Daily audit
+
+A read-only CronJob follows every `HTTPRoute` to its Service, the Deployments behind it, and the `CUSTOM` policies that select their pods. It prints one line per route and fails the Job when a protected route reaches a workload without ext_authz.
+
+```
++-------------------------+---------------------+-------------------------------+--------+-------------------+-------------------+---------+
+| HTTPRoute               | Host                | Path                          | Edge   | Service           | Workload ext_authz| Status  |
++-------------------------+---------------------+-------------------------------+--------+-------------------+-------------------+---------+
+| demo-sidecar/invoices   | api.example.com     | PathPrefix /v1/mobile/invoices| jwt    | invoices-api:8000 | invoices-api: yes | ok      |
+| demo-sidecar/httpbin    | sidecar.example.com | PathPrefix /                  | public | httpbin:8000      | httpbin: no       | public  |
+| demo-sidecar/audit-risk | risk.example.com    | PathPrefix /v1/mobile/payments| jwt    | httpbin:8000      | httpbin: no       | NO  (!) |
++-------------------------+---------------------+-------------------------------+--------+-------------------+-------------------+---------+
+```
+
+`Edge` comes from the route label (`public`, or `jwt` by default). `Workload ext_authz` is `yes` when a `CUSTOM` policy selects the pod template. `NO` means JWT at the edge without an audience check in the mesh. Tested: the script and the in-cluster Job pass on the lab, fail on the temporary `audit-risk` route, and pass again after it is removed. It uses four list calls (routes, services, deployments, policies) and joins them in memory, with read-only RBAC.
 
 ## Not tested yet
 

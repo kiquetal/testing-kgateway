@@ -29,7 +29,7 @@ Tests: IdP1 token + allow = 200; IdP2 token + allow = 200; no, expired, tampered
 
 ## Tasks
 
-Status (2026-12-28): 1, 2, 3, 5, 6 done. 9 done for `demo-sidecar` (ambient half waits for 4). Open: 4, 7 (phase 2), 8, 10. Next: daily ext_authz audit, then external Keycloak in Docker over HTTPS as IdP2, then task 10.
+Status (2026-12-28): 1, 2, 3, 5, 6 done. 9 done for `demo-sidecar` (ambient half waits for 4). Open: 4, 7 (phase 2), 8, 10. External IdP over HTTPS and the daily ext_authz audit are done. Next: path normalization tests, then task 4 (ambient), then task 10.
 
 1. **Bootstrap**: rename folder, git init, GitHub repo, README, .gitignore, versions.env, PLAN.md, `make check-tools`.
 2. **Cluster**: minikube, Gateway API CRDs, Istio (ambient profile, per-namespace sidecar injection), kgateway via Helm. `make up`, `make verify-install`.
