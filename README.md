@@ -9,6 +9,7 @@ Hands-on lab: **kgateway** (Kubernetes Gateway API) as the edge gateway in front
 | kgateway → sidecar workloads under STRICT mTLS | 200. The gateway namespace is in the ambient mesh, and ztunnel carries HBONE mTLS to the sidecars. The sidecar sees `spiffe://cluster.local/ns/kgateway-system/sa/http`. | [docs/sidecar.md](docs/sidecar.md) |
 | Path routing under one base path | one `PathPrefix` rule covers every path, method and query, with the path unchanged. Outside the prefix, kgateway returns 404. | [docs/path-routing.md](docs/path-routing.md) |
 | JWT at the gateway, two IdPs | Keycloak realms `issuer-a` and `issuer-b`: either token gets 200. A missing, garbage, tampered, unknown-issuer or expired token gets 401. The token is forwarded for ext_authz. | [docs/jwt-gateway.md](docs/jwt-gateway.md) |
+| Public routes by label | JWT is on for every route of the Gateway. A route labeled `kgw-lab/auth: public` by its developer needs no token. A new route without the label gets 401. | [docs/jwt-gateway.md](docs/jwt-gateway.md#default-closed-public-routes-by-label) |
 | Custom 401 | gateway 401s return JSON with `x-auth-error: jwt`. Backend 401s are left unchanged. | [docs/jwt-gateway.md](docs/jwt-gateway.md) |
 | 401 access log | one JSON line per 401 on the gateway log. `response_code_details` `jwt_authn_*` plus an empty upstream marks a gateway 401, and `via_upstream` marks a backend 401. No token and no query string are logged. | [docs/jwt-gateway.md](docs/jwt-gateway.md#401-access-log-task-6-part-2) |
 | ext_authz kept in the mesh (sidecar) | A `CUSTOM` `AuthorizationPolicy` selected by label calls a Go service. It returns 200 (allow) or 403 (deny) from the JWT `azp` claim and the path. Gateway 401s never reach it. | [docs/ext-authz.md](docs/ext-authz.md) |
@@ -17,7 +18,7 @@ Diagrams: [docs/architecture.md](docs/architecture.md). Flags and labels, and wh
 
 ## How it was run
 
-Each result was produced on minikube with the lab's manifests, scripts and `make` targets (`make up`, `make keycloak`, `make deploy-sidecar`, `make deploy-jwt`, `make test-sidecar test-paths test-jwt test-extauthz test-401`). Those runnable files are kept in a private repo. This repo has the results, diagrams and design notes. File names in the docs, such as `manifests/common/local-replies.yaml`, refer to that private repo.
+Each result was produced on minikube with the lab's manifests, scripts and `make` targets (`make up`, `make keycloak`, `make deploy-sidecar`, `make deploy-jwt`, `make test-sidecar test-paths test-jwt test-extauthz test-401 test-auth-label`). Those runnable files are kept in a private repo. This repo has the results, diagrams and design notes. File names in the docs, such as `manifests/common/local-replies.yaml`, refer to that private repo.
 
 ## Stack
 
