@@ -37,4 +37,4 @@ What this shows for the migration (case 3):
 - The caller identity that policies in `apps` see is `spiffe://cluster.local/ns/kgateway-system/sa/http`, not the service account of the previous API gateway.
 - Right after the label is added, the first requests can still fail with 503 for a few seconds. The test retries.
 
-Not tested yet: JWT (task 5), ext_authz (task 9), custom 401 and access log (task 6).
+ext_authz on this namespace: [ext-authz.md](ext-authz.md). Not tested yet: the 401 access log (task 6).

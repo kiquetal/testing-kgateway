@@ -18,7 +18,7 @@ The gateway namespace joins the ambient mesh, so ztunnel carries its traffic to 
 
 ![ext_authz sidecar vs ambient](diagrams/phase1-ext-authz.png)
 
-With sidecars, the app pod's sidecar runs the check. In ambient mode, the waypoint runs it. The ambient path is not built in the lab yet.
+With sidecars, the app pod's sidecar runs the check. In ambient mode, the waypoint runs it. The sidecar case is tested in [ext-authz.md](ext-authz.md). The ambient path is not built in the lab yet.
 
 ## JWKS from an external IdP over TLS
 

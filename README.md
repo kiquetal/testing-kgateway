@@ -10,8 +10,9 @@ Hands-on lab: **kgateway** (Kubernetes Gateway API) as the edge gateway in front
 | Path routing under one base path | one `PathPrefix` rule covers every path, method and query, with the path unchanged. Outside the prefix, kgateway returns 404. | [docs/path-routing.md](docs/path-routing.md) |
 | JWT at the gateway, two IdPs | Keycloak realms `issuer-a` and `issuer-b`: either token gets 200. A missing, garbage, tampered, unknown-issuer or expired token gets 401. The token is forwarded for ext_authz. | [docs/jwt-gateway.md](docs/jwt-gateway.md) |
 | Custom 401 | gateway 401s return JSON with `x-auth-error: jwt`. Backend 401s are left unchanged. | [docs/jwt-gateway.md](docs/jwt-gateway.md) |
+| ext_authz kept in the mesh (sidecar) | A `CUSTOM` `AuthorizationPolicy` selected by label calls a Go service. The service allows (200) unless the request has `x-ext-authz: deny` (403). Gateway 401s never reach it. | [docs/ext-authz.md](docs/ext-authz.md) |
 
-Diagrams: [docs/architecture.md](docs/architecture.md). Flags and labels, and why: [docs/flags-and-labels.md](docs/flags-and-labels.md). Plan and next tasks: [docs/PLAN.md](docs/PLAN.md). Not built yet: ext_authz in the lab, the ambient path with a waypoint, and the 401 access log.
+Diagrams: [docs/architecture.md](docs/architecture.md). Flags and labels, and why: [docs/flags-and-labels.md](docs/flags-and-labels.md). Plan and next tasks: [docs/PLAN.md](docs/PLAN.md). Not built yet: the ambient path with a waypoint (and ext_authz there), and the 401 access log.
 
 ## How it was run
 
