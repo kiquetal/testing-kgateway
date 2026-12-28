@@ -50,6 +50,44 @@ Notes:
 - The service runs in `demo-sidecar`, next to the apps, with its own sidecar. Calls to it use mTLS under the namespace STRICT policy.
 - `forwardToken: true` on the gateway keeps `Authorization` in the request, so the sidecar can pass it in the check.
 
+## How the image gets into the cluster
+
+There is no registry in the lab. The image is built straight into the minikube node's container runtime, and the Deployment is told never to pull it.
+
+1. Build inside minikube (this is what `make deploy-extauthz` runs):
+
+   ```sh
+   minikube -p kgw image build -t ext-authz:dev manifests/common/extauthz
+   ```
+
+   The Dockerfile is a two-stage build: `golang:1.22` compiles a static binary (`CGO_ENABLED=0`), then the binary is copied into `gcr.io/distroless/static-debian12:nonroot`.
+
+2. The Deployment uses the local tag and does not pull it:
+
+   ```yaml
+   image: ext-authz:dev
+   imagePullPolicy: Never
+   ```
+
+   With `Never`, the kubelet uses only the image already on the node. If it is missing, the pod fails with `ErrImageNeverPull`.
+
+3. Check that the image is there:
+
+   ```sh
+   minikube -p kgw image ls | grep ext-authz      # docker.io/library/ext-authz:dev
+   ```
+
+4. After changing `main.go`, rebuild with the same tag and restart, because the tag does not change:
+
+   ```sh
+   minikube -p kgw image build -t ext-authz:dev manifests/common/extauthz
+   kubectl -n demo-sidecar rollout restart deploy/ext-authz
+   ```
+
+Alternative: build with the host Docker (`docker build -t ext-authz:dev manifests/common/extauthz`), then copy it in with `minikube -p kgw image load ext-authz:dev`.
+
+On a real cluster, push to a registry the nodes can pull from (for example `registry.example.com/ext-authz:1.0.0`). Use a versioned tag or a digest, drop `imagePullPolicy: Never`, and add an `imagePullSecret` if the registry is private.
+
 ## Results
 
 Run through the gateway with `make test-extauthz` (10 checks, all passed):
