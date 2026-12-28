@@ -30,4 +30,4 @@ The flow as tested in the lab: kgateway validates the JWT and forwards it. The `
 
 ![External IdP TLS](diagrams/jwt-external-idp-tls.png)
 
-An external IdP needs a `Backend` and a `BackendConfigPolicy` with one trust source. The lab uses an in-cluster Keycloak over HTTP, so this is not tested here.
+Tested: an in-cluster IdP over HTTP and an external IdP over HTTPS with a private CA, side by side in one `GatewayExtension`. The external one needs a `Backend` and a `BackendConfigPolicy` with one trust source. Results in [jwt-gateway.md](jwt-gateway.md#external-idp-over-https-private-ca).

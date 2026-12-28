@@ -221,6 +221,38 @@ Tested with `client-c`, a client in realm `issuer-a` whose tokens carry `aud: ot
 
 A wrong audience is now a 403 from the sidecar, not a gateway reply, so it does not appear in the gateway 401 log. A protected route to a workload without the ext_authz label accepts tokens for any audience (see ext-authz.md, "Design risk").
 
+### External IdP over HTTPS (private CA)
+
+A second Keycloak runs **outside the cluster**, over HTTPS, with a certificate from a private CA. It is added as a third provider in the same `GatewayExtension`, next to the in-cluster ones.
+
+![JWT with in-cluster and external IdP](diagrams/jwt-external-idp-tls.png)
+
+| Resource | Purpose |
+|---|---|
+| `Backend` (`type: Static`, host and port of the IdP) | where the gateway proxy fetches the JWKS. The provider's `jwks.remote.backendRef` points to it (`kind: Backend`, `group: gateway.kgateway.dev`). |
+| `BackendConfigPolicy` on that `Backend` | turns on TLS to the IdP: `sni`, `secretRef` to a Secret with the CA in `ca.crt`, `verifySubjectAltNames` |
+| Secret with `ca.crt` | the private root CA, in the gateway namespace |
+
+Fields checked with `kubectl explain` and the kgateway docs ([Remote JWKS](https://kgateway.dev/docs/envoy/latest/security/jwt/simple/basic/), [Backend TLS](https://kgateway.dev/docs/envoy/latest/security/backend-tls/), API reference "TLS": exactly one trust source).
+
+Results (10 checks, all passed):
+
+| Case | Result |
+|---|---|
+| valid token from the external IdP | 200 |
+| token from the in-cluster IdP | 200, unchanged |
+| external token, tampered signature | 401 `Jwt verification fails` |
+| external token, `iss` with an extra trailing slash | 401 `Jwt issuer is not configured` |
+| wrong CA in the Secret | 401 `Jwks remote fetch is failed`, in-cluster tokens still 200 |
+| external IdP stopped | 401 `Jwks remote fetch is failed`, in-cluster tokens still 200 |
+| external IdP back | 200 |
+| Secret without `ca.crt`, `verifySubjectAltNames` set | policy `Accepted=False` (`a root_ca must be provided if verify_subject_alt_name is not empty`), tokens 401 |
+
+Notes:
+- The gateway proxy caches the JWKS (5 minutes when `cacheDuration` is not set). After a successful fetch, a wrong CA or an IdP outage only shows up when the cache expires or the proxy restarts. The test restarts the proxy before each failure case.
+- A failing IdP only affects its own provider.
+- The kgateway docs say a Secret without `ca.crt` means TLS without verifying the certificate. With `verifySubjectAltNames` set, the policy is rejected instead, which fails safe.
+
 ### Not tested yet
 
 | Case | Why |
