@@ -10,8 +10,8 @@ One `GatewayExtension` named `jwt` in `kgateway-system` defines two JWT provider
 
 | Provider | Issuer (`iss`) | JWKS | `aud` | `forwardToken` |
 |---|---|---|---|---|
-| `idp1` | `http://keycloak.keycloak.svc.cluster.local:8080/realms/issuer-a` | `.../realms/issuer-a/protocol/openid-connect/certs` | `kgw-lab` | `true` |
-| `idp2` | `http://keycloak.keycloak.svc.cluster.local:8080/realms/issuer-b` | `.../realms/issuer-b/protocol/openid-connect/certs` | `kgw-lab` | `true` |
+| `idp1` | `http://keycloak.keycloak.svc.cluster.local:8080/realms/issuer-a` | `.../realms/issuer-a/protocol/openid-connect/certs` | not checked here (ext_authz) | `true` |
+| `idp2` | `http://keycloak.keycloak.svc.cluster.local:8080/realms/issuer-b` | `.../realms/issuer-b/protocol/openid-connect/certs` | not checked here (ext_authz) | `true` |
 
 ```
 kgateway-system                                   keycloak
@@ -208,8 +208,20 @@ Results (`make test-auth-label`, all other suites still pass):
 
 Public at the edge (route label) and ext_authz (pod label) are separate decisions. The kgateway docs show `jwtAuth.disable` with `targetRefs`. The lab shows it also works through `targetSelectors`. The CRD warns against `targetSelectors` when reconciliation time is critical with many policies, so that needs measuring at real scale.
 
+### Audience: checked in ext_authz, not in the providers
+
+The IdP in the target setup is owned by another team, and its audiences change. So the providers have no `audiences`, and the gateway checks only signature, `iss` and `exp`. The audience is checked per API by the authorizer in the mesh ([ext-authz.md](ext-authz.md)).
+
+Tested with `client-c`, a client in realm `issuer-a` whose tokens carry `aud: other-app`:
+
+| Setup | `client-c` on `invoices` |
+|---|---|
+| `audiences: [kgw-lab]` in the provider (before) | 403 at the gateway, `Audiences in Jwt are not allowed` |
+| no `audiences` (now) | passes the gateway, 403 from ext_authz, `audience not accepted for api` |
+
+A wrong audience is now a 403 from the sidecar, not a gateway reply, so it does not appear in the gateway 401 log. A protected route to a workload without the ext_authz label accepts tokens for any audience (see ext-authz.md, "Design risk").
+
 ### Not tested yet
 
 | Case | Why |
 |---|---|
-| Wrong audience | needs a client without the `kgw-lab` audience mapper |

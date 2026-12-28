@@ -20,21 +20,27 @@ The check request is the original method and path (with `pathPrefix` prepended i
 
 ## The lab's decision logic (in the Go service)
 
-Istio only enforces the code. The service decides, from data the caller cannot choose: the `azp` (client id) claim of the JWT that kgateway already validated, and the request path. `manifests/common/extauthz/main.go`:
+Istio only enforces the code. The service decides from claims of the JWT that kgateway already validated (signature, `iss`, `exp`), which the caller cannot choose. The gateway does not check the audience, so the service does, per API. `manifests/common/extauthz/main.go`:
 
 ```go
-var policy = map[string][]string{
-    "client-a": {"/v1/mobile/invoices/"},    // issuer-a: whole API
-    "client-b": {"/v1/mobile/invoices/get"}, // issuer-b: read endpoint only
-}
-// azp in policy and path has an allowed prefix -> 200 (allow); otherwise -> 403 (deny)
+var apis = []api{{
+    name:      "invoices",
+    base:      "/v1/mobile/invoices",
+    audiences: []string{"kgw-lab"},                 // aud this API accepts
+    clients: map[string][]string{                   // azp -> allowed base paths
+        "client-a": {"/v1/mobile/invoices"},        // issuer-a: whole API
+        "client-b": {"/v1/mobile/invoices/get"},    // issuer-b: read endpoint only
+    },
+}}
 ```
+
+Checks, in order, deny by default: usable token, then the path belongs to a known API, then `aud` (a string or a list) contains one of the API's audiences, then the `azp` is listed, then the path is allowed for that client. Any failure gives 403 with the reason. A base path allows itself and the paths below it (`/v1/mobile/invoices` allows `/v1/mobile/invoices/get`, not `/v1/mobile/invoicesXYZ`). Unit tests cover these cases.
 
 Only `authorization` is in `includeRequestHeadersInCheck`, so client headers such as `x-ext-authz` never reach the service and cannot change the decision.
 
 The service does not verify the JWT signature, because the gateway already did. A real authorizer that callers inside the mesh can reach without going through the gateway must verify it, or rely on `RequestAuthentication` (phase 2, task 7).
 
-The service logs one line per check: decision, reason, method, path, whether `Authorization` is present, `azp` and `iss`. It never logs the token.
+The service logs one line per check: decision, reason, API, method, path, whether `Authorization` is present, `azp`, `aud` and `iss`. It never logs the token.
 
 ## What Istio needs for the check to run
 
@@ -104,7 +110,7 @@ On a real cluster, push to a registry the nodes can pull from (for example `regi
 
 ## Results
 
-Run through the gateway with `make test-extauthz` (10 checks, all passed):
+Run through the gateway with `make test-extauthz` (13 checks, all passed):
 
 | Case | Response | Authz service called |
 |---|---|---|
@@ -113,9 +119,21 @@ Run through the gateway with `make test-extauthz` (10 checks, all passed):
 | issuer-b token, `/v1/mobile/invoices/get` | 200 | yes |
 | issuer-b token, `/v1/mobile/invoices/headers` | 403 `denied by ext-authz: path not allowed for client` | yes |
 | issuer-b token + client header `x-ext-authz: allow` | 403 (header ignored) | yes |
+| `client-c` token (issuer-a, `aud: other-app`) | passes the gateway, 403 `audience not accepted for api` | yes |
 | No token / garbage token | 401 at the gateway | no |
 | `httpbin` (unlabeled) | 200 | no |
-| Authz log | `authorization=yes`, `azp` and `iss` of both realms | |
+| Authz log | `authorization=yes`, `azp`, `aud` and `iss` of both realms | |
+
+### Design risk: protected route, unlabeled workload
+
+With no audience check at the gateway, the pod label is the only audience check. The test creates a temporary protected route (no public label) to `httpbin`, which has no ext_authz label:
+
+| Token | Result |
+|---|---|
+| none | 401 at the gateway (still not anonymous) |
+| `client-c` (audience for another app) | **200**: a token issued for another app gets in |
+
+So every protected API needs the ext_authz pod label. A daily audit that follows each route to its pods is the next step.
 
 ## Not tested yet
 
