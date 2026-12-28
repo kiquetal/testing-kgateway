@@ -150,6 +150,43 @@ Notes:
 - The policy is gateway-wide (`targetRefs` kind `Gateway`), so it covers 401s on every route.
 - The body copies no specific existing API format. Change the `json` fields to match the response that clients expect today.
 
+### 401 access log (task 6, part 2)
+
+The same `ListenerPolicy` adds an `accessLog` entry with `filter.statusCodeFilter` `EQ 401` and a JSON `fileSink` on `/dev/stdout`. Every 401 writes one line on the proxy log, and other codes write nothing. Field names come from `kubectl explain listenerpolicy.spec.default.httpSettings.accessLog` and the kgateway [access logging](https://kgateway.dev/docs/envoy/latest/security/access-logging/) docs.
+
+```yaml
+accessLog:
+  - filter: { statusCodeFilter: { op: EQ, value: 401 } }
+    fileSink:
+      path: /dev/stdout
+      jsonFormat:
+        time: "%START_TIME%"
+        response_code: "%RESPONSE_CODE%"
+        response_code_details: "%RESPONSE_CODE_DETAILS%"
+        client_ip: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+        path: "%PATH(NQ)%"
+        request_id: "%REQ(X-REQUEST-ID)%"
+        upstream_host: "%UPSTREAM_HOST%"
+        # plus method, authority, response_flags, route_name
+```
+
+Results (`make test-401`, all checks pass):
+
+| Request | `response_code_details` | `upstream_host` |
+|---|---|---|
+| no token | `jwt_authn_access_denied{Jwt_is_missing}` | `null` |
+| garbage token | `jwt_authn_access_denied{Jwt_is_not_in_the_form_of_Header.Payload.Signature_with_two_dots_and_3_sections}` | `null` |
+| backend 401 (`httpbin /status/401`) | `via_upstream` | pod IP:port |
+| valid token, 200 | no line | |
+
+So a gateway 401 is identified by `response_code_details` starting with `jwt_authn_` and an empty upstream. A backend 401 has `via_upstream`. The test also checks that the query string and the token never appear in the log.
+
+Notes:
+- `%PATH(WQ)%` (the default) logs the query string. The lab first used it and logged `?secret=x`. `%PATH(NQ)%` drops it.
+- Lines show up after about a second, because Envoy buffers the file sink.
+- `client_ip` is the TCP peer. Behind `kubectl port-forward` it is `127.0.0.1`. Behind a load balancer it is the LB, unless the source IP is preserved.
+- Missing values are JSON `null`, not `"-"`, when the operator is the whole value.
+
 ### Not tested yet
 
 | Case | Why |
