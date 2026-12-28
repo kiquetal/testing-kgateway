@@ -4,25 +4,43 @@ Task 9, sidecar half. The mesh keeps its `CUSTOM` ext_authz layer unchanged. A s
 
 ![ext_authz tested flow](diagrams/ext-authz-sidecar-tested.png)
 
-## What decides allow or deny
+## The allow/deny protocol (Istio `envoyExtAuthzHttp`)
 
-The decision is the service's own logic. Istio does not define it. Envoy sends the check request, and the service answers with a status code: **200 = allow, anything else = deny** (the service returns 403). The whole rule in the Go service (`manifests/common/extauthz/main.go`):
+Flow: client -> kgateway (JWT validated, token forwarded) -> `invoices-api` sidecar -> **check request** to the ext-authz service -> answer -> sidecar lets the request through or rejects it.
+
+The protocol is the HTTP status code of the service's answer to the check request:
+
+| Service answers | Sidecar does | Source |
+|---|---|---|
+| **HTTP 200** | **Allow.** Forwards the request to the app. Headers listed in `headersToUpstreamOnAllow` are copied into it. | istio.io MeshConfig `EnvoyExternalAuthorizationHttpProvider`: "allowed (HTTP code 200)" |
+| **Any other code** (the lab uses 403) | **Deny.** Returns that status and body to the client. Headers listed in `headersToDownstreamOnDeny` are included (all of them if the list is empty). | same page: "not allowed (HTTP code other than 200)" |
+| Unreachable, or network error | Deny with `statusOnError` (default 403), unless `failOpen: true` | same page, `statusOnError` and `failOpen` |
+
+The check request is the original method and path (with `pathPrefix` prepended if set) plus the client headers named in `includeRequestHeadersInCheck`. It has no body. Source: [istio.io MeshConfig reference](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/#MeshConfig-ExtensionProvider-EnvoyExternalAuthorizationHttpProvider) and the [External Authorization task](https://istio.io/latest/docs/tasks/security/authorization/authz-custom/).
+
+## The lab's decision logic (in the Go service)
+
+Istio only enforces the code. The service decides, from data the caller cannot choose: the `azp` (client id) claim of the JWT that kgateway already validated, and the request path. `manifests/common/extauthz/main.go`:
 
 ```go
-if strings.EqualFold(r.Header.Get("x-ext-authz"), "deny") {
-    decision, status = "deny", http.StatusForbidden   // 403 to the caller
-}                                                      // otherwise 200, allow
+var policy = map[string][]string{
+    "client-a": {"/v1/mobile/invoices/"},    // issuer-a: whole API
+    "client-b": {"/v1/mobile/invoices/get"}, // issuer-b: read endpoint only
+}
+// azp in policy and path has an allowed prefix -> 200 (allow); otherwise -> 403 (deny)
 ```
 
-So a request is denied only when it carries `x-ext-authz: deny`. Everything else is allowed. The header is a stand-in for real logic (token claims, an entitlement lookup). The pattern comes from the sample authorizer in the Istio [External Authorization task](https://istio.io/latest/docs/tasks/security/authorization/authz-custom/), which allows on `x-ext-authz: allow`.
+Only `authorization` is in `includeRequestHeadersInCheck`, so client headers such as `x-ext-authz` never reach the service and cannot change the decision.
 
-The service logs one line per check: decision, method, host, path, whether `Authorization` is present, and the unverified `iss` claim. It never logs the token.
+The service does not verify the JWT signature, because the gateway already did. A real authorizer that callers inside the mesh can reach without going through the gateway must verify it, or rely on `RequestAuthentication` (phase 2, task 7).
+
+The service logs one line per check: decision, reason, method, path, whether `Authorization` is present, `azp` and `iss`. It never logs the token.
 
 ## What Istio needs for the check to run
 
 | Piece | Where | Purpose |
 |---|---|---|
-| `meshConfig.extensionProviders` entry `lab-ext-authz-http` of type `envoyExtAuthzHttp` (`service`, `port`, `includeRequestHeadersInCheck: ["authorization", "x-ext-authz"]`) | istiod Helm values | Registers the authorizer. Only headers listed here reach it. |
+| `meshConfig.extensionProviders` entry `lab-ext-authz-http` of type `envoyExtAuthzHttp` (`service`, `port`, `includeRequestHeadersInCheck: ["authorization"]`) | istiod Helm values | Registers the authorizer. Only headers listed here reach it. |
 | `AuthorizationPolicy` with `action: CUSTOM`, `provider.name: lab-ext-authz-http`, `selector.matchLabels: ext-authz: enabled`, `rules: [{}]` | `demo-sidecar` | Turns the check on for labeled pods. |
 | Label `ext-authz: enabled` on the `invoices-api` pod template | `demo-sidecar` | Selects the workload. `httpbin` has no label. |
 
@@ -34,21 +52,20 @@ Notes:
 
 ## Results
 
-Run through the gateway with `make test-extauthz` (8 checks, all passed):
+Run through the gateway with `make test-extauthz` (10 checks, all passed):
 
 | Case | Response | Authz service called |
 |---|---|---|
-| `invoices-api`, issuer-a token | 200 | yes |
-| `invoices-api`, issuer-b token | 200 | yes |
-| `invoices-api`, valid token + `x-ext-authz: deny` | 403 | yes |
-| No token | 401 at the gateway | no |
-| Garbage token | 401 at the gateway | no |
-| `httpbin` (unlabeled) + `x-ext-authz: deny` | 200 | no |
-| Authz log | `authorization=yes` with `iss` of both realms | |
-
-Sources checked: istio.io External Authorization task (extension provider fields, `CUSTOM` policy) and the live webhook error for the missing `rules`.
+| issuer-a token, `/v1/mobile/invoices/get` | 200 | yes |
+| issuer-a token, `/v1/mobile/invoices/headers` | 200 | yes |
+| issuer-b token, `/v1/mobile/invoices/get` | 200 | yes |
+| issuer-b token, `/v1/mobile/invoices/headers` | 403 `denied by ext-authz: path not allowed for client` | yes |
+| issuer-b token + client header `x-ext-authz: allow` | 403 (header ignored) | yes |
+| No token / garbage token | 401 at the gateway | no |
+| `httpbin` (unlabeled) | 200 | no |
+| Authz log | `authorization=yes`, `azp` and `iss` of both realms | |
 
 ## Not tested yet
 
 - Ambient: policy attached to the waypoint with `targetRefs` (needs task 4).
-- A real authorizer with claim-based decisions.
+- A real authorizer (signature verification, entitlement lookup).
