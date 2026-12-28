@@ -28,6 +28,9 @@ Client gets a JWT from IdP1 or IdP2 -> kgateway validates it against either prov
 Tests: IdP1 token + allow = 200; IdP2 token + allow = 200; no, expired, tampered or unknown-issuer token = 401 at the gateway and the authz service is not called; valid token + authz deny = 403 from the sidecar; the authz service receives `Authorization` for tokens from both IdPs.
 
 ## Tasks
+
+Status (2026-12-28): 1, 2, 3, 5, 6 done. 9 done for `demo-sidecar` (ambient half waits for 4). Open: 4, 7 (phase 2), 8. Next: external Keycloak in Docker over HTTPS as IdP2, next to the in-cluster Keycloak as IdP1.
+
 1. **Bootstrap**: rename folder, git init, GitHub repo, README, .gitignore, versions.env, PLAN.md, `make check-tools`.
 2. **Cluster**: minikube, Gateway API CRDs, Istio (ambient profile, per-namespace sidecar injection), kgateway via Helm. `make up`, `make verify-install`.
 3. **Sidecar path**: `demo-sidecar`, echo backend, Gateway, HTTPRoute. 200 without JWT, mTLS confirmed. docs/sidecar.md.
