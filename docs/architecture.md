@@ -20,6 +20,12 @@ The gateway namespace joins the ambient mesh, so ztunnel carries its traffic to 
 
 With sidecars, the app pod's sidecar runs the check. In ambient mode, the waypoint runs it. The sidecar case is tested in [ext-authz.md](ext-authz.md). The ambient path is not built in the lab yet.
 
+## ext_authz on demo-sidecar (tested)
+
+![ext_authz tested on demo-sidecar](diagrams/ext-authz-sidecar-tested.png)
+
+The flow as tested in the lab: kgateway validates the JWT and forwards it. The `invoices-api` sidecar then sends a check request to the Go authorizer, which decides from the JWT `azp` claim and the path (200 = allow, any other code = deny). Details in [ext-authz.md](ext-authz.md).
+
 ## JWKS from an external IdP over TLS
 
 ![External IdP TLS](diagrams/jwt-external-idp-tls.png)
