@@ -70,6 +70,21 @@ client ◄─503── kgateway ◄─503── sidecar ◄─503── service 
 
 The gateway passes the service's status and body through unchanged. The custom reply mapper only changes 401s that the gateway generates. Tested with httpbin `/status/503` standing in for the service: the client got `503` with `x-envoy-upstream-service-time` (the reply came from upstream), after one attempt, because the lab routes configure no retries.
 
+### A real external call (tested)
+
+An app in the mesh calls a payments stub that runs outside the cluster, and copies `x-request-id` onto that call. The app decides what the client sees.
+
+```
+client ─► kgateway ─JWT─► sidecar ─ext_authz─► app ──► external payments API (outside the cluster)
+
+external   app returns                               gateway access line
+200        200                                       status 200  flags -
+503        503, x-error-code: PAYMENTS_UNAVAILABLE   status 503  flags -   ~20 ms
+down       503, x-error-code: PAYMENTS_UNREACHABLE   status 503  flags -   ~2 s (app timeout)
+```
+
+`flags -` in every case: the error came from the app, not the gateway. `duration_ms` separates a fast external error from a timeout. One request ID appeared in the gateway line, the ext_authz line, the app log and the external stub's log, and in the stub only because the app copied the header (`make test-external`).
+
 ### Business errors
 
 The line shows that the service refused (`422`, `flags -`), not which rule failed, because the gateway does not log bodies. If services return a short header such as `x-error-code`, one more field logs it: `error_code: "%RESP(X-ERROR-CODE)%"`. Not added yet.
