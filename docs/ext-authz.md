@@ -36,17 +36,37 @@ var apis = []api{{
 
 Checks, in order, deny by default: usable token, then the path belongs to a known API, then `aud` (a string or a list) contains one of the API's audiences, then the `azp` is listed, then the path is allowed for that client. Any failure gives 403 with the reason. A base path allows itself and the paths below it (`/v1/mobile/invoices` allows `/v1/mobile/invoices/get`, not `/v1/mobile/invoicesXYZ`). Unit tests cover these cases.
 
-Only `authorization` and `x-request-id` are in `includeRequestHeadersInCheck`, so other client headers such as `x-ext-authz` never reach the service and cannot change the decision. `x-request-id` is only logged, never used in the decision.
+Only `authorization`, `x-request-id` and `x-api-id` (set by the route) are in `includeRequestHeadersInCheck`, so other client headers such as `x-ext-authz` never reach the service and cannot change the decision. `x-request-id` is only logged, never used in the decision.
 
 The service does not verify the JWT signature, because the gateway already did. A real authorizer that callers inside the mesh can reach without going through the gateway must verify it, or rely on `RequestAuthentication` (phase 2, task 7).
 
 The service logs one line per check: decision, reason, request ID, API, method, path, whether `Authorization` is present, `azp`, `aud` and `iss`. It never logs the token. Because the request ID is the same one the gateway logs, a 403 in the gateway's access line links to the exact deny reason here (tested 2026-12-29). The ID can be chosen by the caller, so the service logs it quoted and capped at 128 characters.
 
+## The route tells the authorizer which API it is (`x-api-id`, tested 2026-12-29)
+
+```
+client (may send x-api-id) ─► kgateway
+                                1. listener: remove x-api-id            (platform, before routing)
+                                2. HTTPRoute filter: set x-api-id: <api> (developer, on the route)
+                              ─► sidecar ─check: authorization, x-request-id, x-api-id─► authorizer
+                                                       api by x-api-id (else by path), path must be under its base
+```
+
+| Request | App receives `x-api-id` | Authorizer |
+|---|---|---|
+| protected route, no client header | the route's value | picks the API from the header |
+| client sends another API's id | the route's value (`set` overwrites) | picks the API from the header |
+| route without the filter, client sends an id | none (removed at the gateway) | |
+
+A header for one API cannot open another API's path, because the path must still be under that API's base. A label on the HTTPRoute cannot do this job: labels are not visible at request time. The header filter (standard Gateway API `RequestHeaderModifier`) carries the value.
+
+Rollout note: in the first minutes after adding the header to `includeRequestHeadersInCheck`, a few checks arrived without it, then all did (likely connections on the old config while it drained, verify in lab). The path fallback kept those requests safe.
+
 ## What Istio needs for the check to run
 
 | Piece | Where | Purpose |
 |---|---|---|
-| `meshConfig.extensionProviders` entry `lab-ext-authz-http` of type `envoyExtAuthzHttp` (`service`, `port`, `includeRequestHeadersInCheck: ["authorization", "x-request-id"]`) | istiod Helm values | Registers the authorizer. Only headers listed here reach it. |
+| `meshConfig.extensionProviders` entry `lab-ext-authz-http` of type `envoyExtAuthzHttp` (`service`, `port`, `includeRequestHeadersInCheck: ["authorization", "x-request-id", "x-api-id"]`) | istiod Helm values | Registers the authorizer. Only headers listed here reach it. |
 | `AuthorizationPolicy` with `action: CUSTOM`, `provider.name: lab-ext-authz-http`, `selector.matchLabels: ext-authz: enabled`, `rules: [{}]` | `demo-sidecar` | Turns the check on for labeled pods. |
 | Label `ext-authz: enabled` on the `invoices-api` pod template | `demo-sidecar` | Selects the workload. `httpbin` has no label. |
 
