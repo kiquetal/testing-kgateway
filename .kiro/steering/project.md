@@ -26,10 +26,10 @@ Lab: kgateway (Gateway API edge proxy) in front of an Istio mesh, sidecar (`demo
 - Pass the profile explicitly to minikube commands (`minikube -p kgw ...`). `MINIKUBE_PROFILE=kgw` is pinned in the playbook's `versions.env`.
 - Never run `make down` or `minikube delete -p kgw` without asking.
 
-## Where things are (as of 2026-12-28)
+## Where things are (as of 2026-12-29)
 
 - Status and next steps: `docs/PLAN.md` (next: path normalization tests, then task 4 ambient, then task 10 NetworkPolicy).
-- Tested results here: `docs/jwt-gateway.md` (JWT, public by label, custom 401, 401 log, audience, external IdP), `docs/ext-authz.md` (ext_authz, audience per API, daily audit), `docs/sidecar.md`, `docs/path-routing.md`.
+- Tested results here: `docs/jwt-gateway.md` (JWT, public by label, custom 401, 401 log, audience, external IdP), `docs/ext-authz.md` (ext_authz, audience per API, daily audit, `x-api-id` from the route), `docs/access-log.md` (thin access log, request ID, external API call), `docs/sidecar.md`, `docs/path-routing.md`.
 - Runbooks, production guides with warnings, and runnable files: the playbook repo (`docs/prod-*.md`, `docs/walkthrough.md`). Search the "testing-kgateway-playbook repo" knowledge base for those.
 - Pause/resume the lab from the playbook: `make lab-stop` / `make lab-start`.
 
