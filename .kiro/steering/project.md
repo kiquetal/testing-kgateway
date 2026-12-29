@@ -32,3 +32,5 @@ Lab: kgateway (Gateway API edge proxy) in front of an Istio mesh, sidecar (`demo
 - Tested results here: `docs/jwt-gateway.md` (JWT, public by label, custom 401, 401 log, audience, external IdP), `docs/ext-authz.md` (ext_authz, audience per API, daily audit), `docs/sidecar.md`, `docs/path-routing.md`.
 - Runbooks, production guides with warnings, and runnable files: the playbook repo (`docs/prod-*.md`, `docs/walkthrough.md`). Search the "testing-kgateway-playbook repo" knowledge base for those.
 - Pause/resume the lab from the playbook: `make lab-stop` / `make lab-start`.
+
+- Verify before answering: check the current state (cluster, containers, files, commits) with a command before stating it. If not checked, say so. Re-read commands before giving them to the user.
