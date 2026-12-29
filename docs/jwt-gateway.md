@@ -103,7 +103,7 @@ Not in `make test-jwt`, because it needs a 6-minute wait.
 
 ### Custom 401 JSON body (task 6, part 1)
 
-A `ListenerPolicy` on the Gateway (`manifests/common/local-replies.yaml`) maps every 401 that kgateway generates to a JSON body and adds the header `x-auth-error: jwt`. `%LOCAL_REPLY_BODY%` keeps Envoy's reason, so clients and logs can still tell the failures apart.
+A `ListenerPolicy` on the Gateway (`manifests/common/local-replies.yaml`) maps every 401 that kgateway generates to a JSON body and adds the header `x-auth-error: jwt`. Since 2026-12-29 the body has a fixed message, `Authentication Failed`, and no path, so a client cannot tell a missing token from an expired or tampered one. The exact reason is only in the gateway log (`response_code_details` in the 401 access log below). The first version used `%LOCAL_REPLY_BODY%` (Envoy's reason) and the path.
 
 ```yaml
 localReplies:
@@ -114,10 +114,9 @@ localReplies:
       bodyFormatOverride:
         json:
           error: unauthorized
-          message: "%LOCAL_REPLY_BODY%"
+          message: "Authentication Failed"   # fixed: the reason stays in the log
           status: "%RESPONSE_CODE%"
-          path: "%REQ(:PATH)%"
-          request_id: "%REQ(X-REQUEST-ID)%"
+          request_id: "%REQ(X-REQUEST-ID)%"   # no path
 ```
 
 Before and after, request without a token:
@@ -129,16 +128,14 @@ www-authenticate: Bearer realm="..."       www-authenticate: Bearer realm="..."
 content-type: text/plain                   x-auth-error: jwt
                                            content-type: application/json
 Jwt is missing
-                                           {"error":"unauthorized","message":"Jwt is missing",
-                                            "path":"/v1/mobile/invoices/get",
-                                            "request_id":"124e00ab-...","status":401}
+                                           {"error":"unauthorized",
+                                            "message":"Authentication Failed",
+                                            "request_id":"1b8e2c89-...","status":401}
 ```
 
 | Case | Result |
 |---|---|
-| no token | 401 JSON, `message: Jwt is missing` |
-| tampered token | 401 JSON, `message: Jwt verification fails` |
-| garbage / unknown issuer | 401 JSON with the matching Envoy reason |
+| no token, garbage, tampered, unknown issuer | 401 JSON, same body for all: `message: Authentication Failed`, `request_id`, no `path` |
 | valid token | 200 from the backend, unchanged |
 | backend 401 (`httpbin /status/401`) | unchanged: backend headers, no `x-auth-error`, has `x-envoy-upstream-service-time` |
 | gateway 404 (no route) | unchanged, because the mapper matches only 401 |
