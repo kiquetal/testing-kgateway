@@ -36,17 +36,17 @@ var apis = []api{{
 
 Checks, in order, deny by default: usable token, then the path belongs to a known API, then `aud` (a string or a list) contains one of the API's audiences, then the `azp` is listed, then the path is allowed for that client. Any failure gives 403 with the reason. A base path allows itself and the paths below it (`/v1/mobile/invoices` allows `/v1/mobile/invoices/get`, not `/v1/mobile/invoicesXYZ`). Unit tests cover these cases.
 
-Only `authorization` is in `includeRequestHeadersInCheck`, so client headers such as `x-ext-authz` never reach the service and cannot change the decision.
+Only `authorization` and `x-request-id` are in `includeRequestHeadersInCheck`, so other client headers such as `x-ext-authz` never reach the service and cannot change the decision. `x-request-id` is only logged, never used in the decision.
 
 The service does not verify the JWT signature, because the gateway already did. A real authorizer that callers inside the mesh can reach without going through the gateway must verify it, or rely on `RequestAuthentication` (phase 2, task 7).
 
-The service logs one line per check: decision, reason, API, method, path, whether `Authorization` is present, `azp`, `aud` and `iss`. It never logs the token.
+The service logs one line per check: decision, reason, request ID, API, method, path, whether `Authorization` is present, `azp`, `aud` and `iss`. It never logs the token. Because the request ID is the same one the gateway logs, a 403 in the gateway's access line links to the exact deny reason here (tested 2026-12-29). The ID can be chosen by the caller, so the service logs it quoted and capped at 128 characters.
 
 ## What Istio needs for the check to run
 
 | Piece | Where | Purpose |
 |---|---|---|
-| `meshConfig.extensionProviders` entry `lab-ext-authz-http` of type `envoyExtAuthzHttp` (`service`, `port`, `includeRequestHeadersInCheck: ["authorization"]`) | istiod Helm values | Registers the authorizer. Only headers listed here reach it. |
+| `meshConfig.extensionProviders` entry `lab-ext-authz-http` of type `envoyExtAuthzHttp` (`service`, `port`, `includeRequestHeadersInCheck: ["authorization", "x-request-id"]`) | istiod Helm values | Registers the authorizer. Only headers listed here reach it. |
 | `AuthorizationPolicy` with `action: CUSTOM`, `provider.name: lab-ext-authz-http`, `selector.matchLabels: ext-authz: enabled`, `rules: [{}]` | `demo-sidecar` | Turns the check on for labeled pods. |
 | Label `ext-authz: enabled` on the `invoices-api` pod template | `demo-sidecar` | Selects the workload. `httpbin` has no label. |
 

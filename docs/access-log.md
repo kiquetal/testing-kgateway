@@ -85,7 +85,7 @@ client ──(x-request-id?)────────► kgateway proxy (Envoy)
    ▲                               │  ├─ access line   "request_id"                         tested
    │                               │  └─ 401 only:     auth_401 line + 401 body "request_id" tested
    │ 401 body has it;              ▼
-   │ 200 response has no header   sidecar ──check──► ext_authz   (id not sent today)          verify in lab
+   │ 200 response has no header   sidecar ──check──► ext_authz   logs request_id + reason     tested
    │                               │
    │                               ▼
    └──────────────────────────── app   receives the same X-Request-Id                         tested
